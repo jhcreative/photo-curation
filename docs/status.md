@@ -26,4 +26,4 @@ None.
 
 | Since | Item | Owner | Answer |
 |---|---|---|---|
-| 2026-12-01 | Make it public once the gates pass: `! gh repo create jhcreative/photo-curation --public --source . --push`, then pin it after the Tailor demo | Angela |  |
+| 2026-12-01 | Make it public once the gates pass: `! gh repo create jhcreative/photo-curation --public --source . --push` (from the repo root), then pin it after the Tailor demo | Angela |  |

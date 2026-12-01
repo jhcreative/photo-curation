@@ -84,7 +84,7 @@ def test_public_labels_hold_no_private_category_or_path():
 
 
 def test_eval_score_needs_no_key_and_reproduces_the_shipped_table(monkeypatch, capsys):
-    """`python3 -m photocuration eval score`, recomputed on the 512 photos that ship in demo/heather/eval/."""
+    """`python3 -m photocuration eval score`, recomputed on the 504 photos that ship in demo/heather/eval/."""
     import sys
     sys.path.insert(0, str(ROOT / "src"))
     from photocuration import evals_cli
@@ -93,9 +93,9 @@ def test_eval_score_needs_no_key_and_reproduces_the_shipped_table(monkeypatch, c
     got = {k: (r["n"], r["tp_keep_kept"], r["fp_keep_removed"], r["fn_remove_kept"], r["tn_remove_removed"],
                r["precision"], r["recall_removed"], r["agreement"], r["all_met"]) for k, r in rows.items()}
     assert got == {  # evals/jewelry/baseline.md, "On the shipped set"
-        "as run": (512, 191, 321, 0, 0, 0.373, 0.0, 0.373, False),
-        "pick-v1.md": (512, 168, 295, 23, 26, 0.363, 0.081, 0.379, False),
-        "pick-v2.md": (512, 116, 65, 75, 256, 0.641, 0.798, 0.727, True),
+        "as run": (504, 188, 316, 0, 0, 0.373, 0.0, 0.373, False),
+        "pick-v1.md": (504, 165, 290, 23, 26, 0.363, 0.082, 0.379, False),
+        "pick-v2.md": (504, 114, 62, 74, 254, 0.648, 0.804, 0.730, True),
     }
     assert all(r["prompt_ok"] for r in rows.values())
     assert evals_cli.cli(["score"]) == 0

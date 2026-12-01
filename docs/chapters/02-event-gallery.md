@@ -25,9 +25,9 @@ blurry frames, which left **78**. John restored one photograph the cull had prun
 gallery came to **19**.
 
 Every one of the 19 was framed: 17 at 4:5, one square and one in a free crop. The system suggested a crop for each.
-John accepted **none of the 19 as suggested**. Colour was counted earlier, in the pass 2 plan, before the final cut: of the 27
-he chose in pass 1, he kept the photograph as taken 13 times, chose
-the warmer version 8 times and took the team's recommendation 6 times.
+John accepted **none of the 19 as suggested**. Colour was counted earlier, in the pass 2 plan, before the final
+cut: of the 27 he chose in pass 1, he kept the photograph as taken 13 times, chose the warmer version 8 times and
+took the team's recommendation 6 times.
 
 The words went better. Each draft took about a minute, and all three drafts of October 24 passed the code checks on the
 first attempt. The publish step ran 12 checks, from the draft status and a read-back of every block to an anonymous
@@ -36,37 +36,38 @@ passed.
 
 ## Where the person overrode the model
 
-The report's lessons are quoted whole, as written, because they are the point of this chapter.
+Four of the report's six lessons are quoted whole, as written, because they are the point of this chapter.
 
 **The story described the pictures.** The first narrative read the photographs back to the reader instead of telling
 the story of the event.
 
-> Where we failed | The first narrative described what was in the photos: canopy text, banners, a rainbow.
+> **Where we failed** The first narrative described what was in the photos: canopy text, banners, a rainbow.
 >
-> Our fix | Write about the event: the client's history with it, the organizers and their mission, the listing, the press. Now in event-reels step 8f and the words prompt.
+> **Our fix** Write about the event: the client's history with it, the organizers and their mission, the listing, the press. Now in event-reels step 8f and the words prompt.
 
 > "the narrative should be about the event not describing the pictures … descriptions of what's in the photos belong in ALT tags not human presentable text"
 >
 > — **John** · 2026-10-24
 
-**Sentences that spoke for someone.** The drafts put thoughts into a real person's head with nothing to support them.
+**Sentences that spoke for someone.** The drafts put thoughts into the head of Heather, Rockstar Blends' founder, with
+nothing to support them.
 
-> Where we failed | Drafts said what Heather talked about and what these gatherings mean to her. Nobody had a source for either.
+> **Where we failed** Drafts said what Heather talked about and what these gatherings mean to her. Nobody had a source for either.
 >
-> Our fix | Cut, not softened; a words check now catches them (`fa8a7fe`). Still open: two remain in the production draft (What's Next).
+> **Our fix** Cut, not softened; a words check now catches them (`fa8a7fe`). Still open: two remain in the production draft (What's Next).
 
 **The person's eye beat the recommendations.** The colour figures in this lesson are the pass 1 counts above, over 27
 photographs.
 
-> Where we failed | John kept the photo as taken 13 times to our recommendation's 6. He accepted 0 of 19 suggested crops as-is and tuned none.
+> **Where we failed** John kept the photo as taken 13 times to our recommendation's 6. He accepted 0 of 19 suggested crops as-is and tuned none.
 >
-> Our fix | Original and Free now start on the whole photo. Retune colour and crop suggestions from `eval.jsonl` in round 2.
+> **Our fix** Original and Free now start on the whole photo. Retune colour and crop suggestions from `eval.jsonl` in round 2.
 
 **One event, two names.** The model could not know which name was right; a person had to choose.
 
-> Where we failed | The event went by its official listing name, "Cannadelic Block Party & Night Market", and a colloquial one, "Street Fair".
+> **Where we failed** The event went by its official listing name, "Cannadelic Block Party & Night Market", and a colloquial one, "Street Fair".
 >
-> Our fix | Confirm the listing's name before drafting. John chose the official name; the text spells it with "and", since "&" is checked.
+> **Our fix** Confirm the listing's name before drafting. John chose the official name; the text spells it with "and", since "&" is checked.
 
 ## What this repo does with those lessons
 

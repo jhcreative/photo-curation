@@ -8,7 +8,7 @@
 #           (both families are SIL OFL, from Google Fonts); default <work-dir>/fonts
 #   PW_DIR  a folder with playwright installed (default <work-dir>/node; installed there on first use)
 #
-# The take uses the demo set only (demo/, CC0 museum jewelry). The clone, its out/ and the take stay in <work-dir>.
+# The take uses the demo set only (demo/heather/, the default config). The clone, its out/ and the take stay in <work-dir>.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../../.." && pwd)"
@@ -23,7 +23,7 @@ export CLONE="$WORK/clone" TAKE_DIR="$WORK/take" PORT
 rm -rf "$CLONE" "$TAKE_DIR"
 git clone -q "$REPO" "$CLONE"
 # The review server's config: the demo's own, on this port. The demo command on screen reads the demo's config as is.
-{ cat "$CLONE/demo/photocuration.toml"; printf '\n[review]\nhost = "127.0.0.1"\nport = %s\n' "$PORT"; } > "$CLONE/demo/video.toml"
+{ cat "$CLONE/demo/heather/photocuration.toml"; printf '\n[review]\nhost = "127.0.0.1"\nport = %s\n' "$PORT"; } > "$CLONE/demo/heather/video.toml"
 
 # The review server serves out/, which the demo beat writes on camera; it needs out/galleries/ to start. So it waits
 # in the background for the demo's report.json, then starts in the clone on this port.
@@ -31,7 +31,7 @@ git clone -q "$REPO" "$CLONE"
   cd "$CLONE"
   for _ in $(seq 1 1800); do [ -f out/report.json ] && break; sleep 0.2; done
   [ -f out/report.json ] || { echo "take: the demo never finished"; exit 1; }
-  exec python3 -m photocuration review --no-open --config demo/video.toml
+  exec python3 -m photocuration review --no-open --config demo/heather/video.toml
 ) &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null || true' EXIT

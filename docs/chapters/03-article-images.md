@@ -4,8 +4,8 @@
 
 In September 2026, the team rewrote the ingredient pages for Rockstar Blends' skincare line: one card for each plant in
 the formulas, and each card needed a photograph. Most of what Wikimedia Commons offers comes with conditions a product
-page cannot meet. The team set out to find a real
-photograph of each plant that anyone may use for anything, and to prove it was the right plant.
+page cannot meet. The team set out to find a real photograph of each plant that anyone may use for anything, and to
+prove it was the right plant.
 
 Eighteen photographs were found, all public domain or CC0, and sixteen of them went onto the pages as cards. Three of
 the first picks were the wrong species, and all three were caught before anything was published. This chapter is how.
@@ -67,10 +67,12 @@ Text search kept missing good photographs, so the team switched to walking Commo
 already sorted by species. The header of
 `rockstar-blends/scripts/botanical-sourcing/cat_walk.py` counts what the switch found:
 
-> sea buckthorn   keyword ~4 free candidates   ->  category walk 176
-> copaiba         keyword 0 material shots     ->  category walk 2 (both usable)
-> copaiba plates  keyword 1                    ->  category walk 11, incl. Riou 1865 and
->                                                  a Brazilian manuscript sheet
+```text
+sea buckthorn   keyword ~4 free candidates   ->  category walk 176
+copaiba         keyword 0 material shots     ->  category walk 2 (both usable)
+copaiba plates  keyword 1                    ->  category walk 11, incl. Riou 1865 and
+                                                 a Brazilian manuscript sheet
+```
 
 Categories have their own traps, and the same header lists the ones caught:
 

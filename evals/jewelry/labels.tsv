@@ -11,7 +11,6 @@ id	gallery	category	claude_quality_tag	label	removed_at	dedupe_flag	batch	filed_
 058ce212573a	wedding-engagement	F	none	kept		keep	recent-import	wedding-engagement
 05de3afd8882	bespoke	F	good	kept		keep	contact-sheet	bespoke
 068adfb8a167	promo-bangles	M	good	removed	2026-11-22	remove	contact-sheet	promo-bangles
-07aa2e157551	bespoke	F	good	removed	2026-11-14		contact-sheet	bespoke
 0854b6e59b2d	wedding-engagement	F	good	kept			contact-sheet	wedding-engagement
 08d64eb2657d	bespoke	F	good	removed	2026-11-14		contact-sheet	bespoke
 0948efb1fe13	bespoke	F	good	removed	2026-11-14		contact-sheet	bespoke
@@ -40,7 +39,6 @@ id	gallery	category	claude_quality_tag	label	removed_at	dedupe_flag	batch	filed_
 10d20bc76f73	wedding-engagement	F	none	kept		remove	recent-import	wedding-engagement
 1105f6b18498	rings	F	good	removed	2026-11-22		contact-sheet	wedding-engagement
 11771d6a0cc8	bespoke	F	good	kept			contact-sheet	bespoke
-11801e20ab3d	bespoke	F	good	removed	2026-11-14		contact-sheet	bespoke
 1318a4a4840f	bespoke	P	good	kept			contact-sheet	bespoke
 13ab0c0ab69d	wedding-engagement	P	good	removed	2026-11-14		contact-sheet	wedding-engagement
 14202d580f8b	rings	F	good	removed	2026-11-14		contact-sheet	rings
@@ -79,7 +77,6 @@ id	gallery	category	claude_quality_tag	label	removed_at	dedupe_flag	batch	filed_
 21a5906d96b6	rings	F	hero	kept			contact-sheet	wedding-engagement
 22c2fc63b291	bespoke	F	good	removed	2026-11-22		contact-sheet	bespoke
 23c27ccbbf2a	rings	F	good	kept			contact-sheet	wedding-engagement
-24e808ddce5c	bespoke	F	good	removed	2026-11-14		contact-sheet	bespoke
 263c9e7f3a35	bespoke	F	good	removed	2026-11-14		contact-sheet	bespoke
 2653a6f267ee	bespoke	F	good	removed	2026-11-14		contact-sheet	bespoke
 271e4de2c8e5	rings	F	good	removed	2026-11-14		contact-sheet	rings
@@ -98,7 +95,6 @@ id	gallery	category	claude_quality_tag	label	removed_at	dedupe_flag	batch	filed_
 2c04d0f89d38	wedding-engagement	F	none	kept			recent-import	wedding-engagement
 2c37defd729c	bespoke	F	good	removed	2026-11-14		contact-sheet	bespoke
 2ced730dc42c	bespoke	F	good	removed	2026-11-14		contact-sheet	bespoke
-2cf3f10ec5da	bespoke	F	good	removed	2026-11-14		contact-sheet	bespoke
 2d0b435c9919	rings	F	none	kept			recent-import	rings
 2d45078079fb	bespoke	F	none	kept			recent-import	trinkets
 2e3924710f6e	wedding-engagement	F	good	removed	2026-11-14		contact-sheet	wedding-engagement
@@ -176,7 +172,6 @@ id	gallery	category	claude_quality_tag	label	removed_at	dedupe_flag	batch	filed_
 5343fe1e5c6e	rings	F	good	kept			contact-sheet	wedding-engagement
 53836a3bb9e1	rings	F	good	removed	2026-11-14		contact-sheet	rings
 54064b5654e3	bespoke	F	good	removed	2026-11-14		contact-sheet	bespoke
-542f85dc6b38	bespoke	F	good	removed	2026-11-14		contact-sheet	bespoke
 546fd9f07a8c	rings	F	none	kept			recent-import	wedding-engagement
 54d277dc7892	bespoke	F	good	removed	2026-11-14		contact-sheet	bespoke
 554c557e88f7	rings	F	good	removed	2026-11-14		contact-sheet	wedding-engagement
@@ -317,7 +312,6 @@ id	gallery	category	claude_quality_tag	label	removed_at	dedupe_flag	batch	filed_
 9c8788b65a7c	rings	F	good	removed	2026-11-14		contact-sheet	rings
 9ca5ecaf4c1d	rings	F	good	kept			contact-sheet	wedding-engagement
 9d1abdd2378c	rings	F	good	removed	2026-11-14		contact-sheet	rings
-9d4e780c213c	promo-bangles	F	none	kept			recent-import	promo-bangles
 9d54d6435480	rings	F	hero	kept			contact-sheet	rings
 9d9180590103	rings	F	none	kept			recent-import	rings
 9de97421668a	rings	F	good	kept			contact-sheet	wedding-engagement
@@ -325,7 +319,6 @@ id	gallery	category	claude_quality_tag	label	removed_at	dedupe_flag	batch	filed_
 9f206427a403	bespoke	F	good	removed	2026-11-14		contact-sheet	bespoke
 9fa6e7088892	bespoke	F	good	removed	2026-11-14		contact-sheet	bespoke
 9ffb3cfa9d1b	rings	F	good	kept			contact-sheet	wedding-engagement
-a04d69e37143	bespoke	F	good	kept		keep	contact-sheet	bespoke
 a0d2183c9851	wedding-engagement	F	good	removed	2026-11-14		contact-sheet	wedding-engagement
 a1449b4aef85	promo-bangles	F	good	removed	2026-11-22		contact-sheet	promo-bangles
 a2bc75474f82	promo-bangles	P	weak	kept			contact-sheet	promo-bangles
@@ -409,7 +402,6 @@ ccdaded21cce	wedding-engagement	F	good	removed	2026-11-14		contact-sheet	wedding
 ccde6e616e57	rings	F	good	kept			contact-sheet	rings
 cd3879e29463	rings	F	good	kept			contact-sheet	wedding-engagement
 cd4645300f3b	promo-bangles	P	none	kept			recent-import	promo-bangles
-cdda7c0eac94	bespoke	F	good	kept		keep	contact-sheet	bespoke
 cec7c34cba7a	promo-bangles	P	hero	removed	2026-11-22	remove	contact-sheet	promo-bangles
 cefe78d371b9	bespoke	F	good	removed	2026-11-14		contact-sheet	bespoke
 cf415f65d5f0	bespoke	F	good	removed	2026-11-14		contact-sheet	bespoke

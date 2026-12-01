@@ -1,0 +1,4 @@
+# Render intermediates stay out of git; the take re-renders from beats.json (render.mjs). The MP4 is in git while it is
+# under 25 MB; above that, add it here and keep it beside the repo.
+frames/
+*.webm

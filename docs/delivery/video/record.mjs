@@ -1,10 +1,12 @@
 // The screencast's take (V1): one Chromium page, one recording, driven through beats.json on a fresh clone of this
-// repo and the demo set only (demo/, CC0 museum jewelry). Nothing here changes the engine.
+// repo and the demo set only (demo/heather/, Heather Reilly's photographs, published with her consent). Nothing here
+// changes the engine, and nothing calls a model: the eval beat re-scores the stored predictions (eval score).
 //
 // Terminal beats are honest: each command runs for real, in the clone, at the moment it is typed, and its output is
 // printed to an HTML terminal line by line as it arrives. The one change to that output is the clone's absolute path,
 // shown as the repo root (./), so no machine's home folder is in frame. Browser beats drive the real review server
 // (python3 -m photocuration review) on a free localhost port; the removal and the crop are real writes in the clone.
+// The examples (which duplicate group, which pick to remove, which upscale pair) are named in beats.json.
 //
 // It adds to each page a visible cursor (a ring that follows the real mouse events) and two sync flashes (white, then
 // black, logged at the black) so render.mjs can find the recording's clock to the frame. The log is events.json.
@@ -89,6 +91,7 @@ window.term = {
     if (scroll === "bottom") t.scrollTo({ top: t.scrollHeight, behavior: "smooth" });
     return !!first;
   },
+  size: (px) => { t.style.fontSize = px + "px"; },
   unmark: () => t.querySelectorAll(".mark").forEach((d) => d.classList.remove("mark")),
 };
 </script>`;
@@ -156,6 +159,12 @@ async function run(cmd, { pause = 450, pace = 45 } = {}) {
   return out;
 }
 const mark = (re, scroll) => page.evaluate(([r, s]) => window.term.mark(r, s), [re, scroll]);
+const codeOf = (g, f) => {
+  const want = sha(f);
+  const row = readFileSync(join(CLONE, "out/galleries", g, "manifest.tsv"), "utf8").split("\n").map((l) => l.split("\t")).find((r) => r[1] === want);
+  if (!row) throw new Error(`${f} is not in ${g}`);
+  return row[0];
+};
 const sha = (f) => createHash("sha256").update(readFileSync(join(CLONE, f))).digest("hex");
 async function smoothScrollTo(y, ms = 1400) {
   await page.evaluate(async ([y, ms]) => {
@@ -172,83 +181,114 @@ await flash();
 await terminal();
 await sleep(600);
 
-beat("folder");
-await run("ls demo/images | wc -l");
-await sleep(500);
-await run("ls demo/images | grep -E 'copy|blur|alt' | head -6");
-await sleep(3200);
+beat("archive");
+await run("ls demo/heather/eval | wc -l");
+await sleep(400);
+await run("ls demo/heather/old-vs-original | head -8");
+await sleep(3000);
 
 beat("demo");
-const demoOut = await run("python3 -m photocuration demo", { pace: 70 });
-if (!demoOut.some((l) => l.includes("217 new"))) throw new Error("demo: no 217 unique in the output");
-await sleep(1500);
+const demoOut = await run("python3 -m photocuration demo", { pace: 60 });
+const ingest = demoOut.map((l) => l.match(/^ingest: (\d+) files/)).find(Boolean);
+if (!ingest) throw new Error("demo: no ingest line");
+log("demo-files", { files: Number(ingest[1]) });
+for (const b of beats) for (const q of b.demo_quotes ?? []) if (!demoOut.join("\n").includes(q)) throw new Error(`demo: "${q}" (beat ${b.id}) is not in the output`);
+await sleep(1200);
 
-beat("unique");
-if (!(await mark("^ingest:", "to"))) throw new Error("no ingest line");
-await sleep(4200);
-
-beat("caught");
-await mark("(exact copy|re-encoded copy|blurred copy)\\s+caught", "bottom");
-await sleep(4200);
+beat("paired");
+await mark("old versions:|paired with their original|original proposed as the keeper", "bottom");
+await sleep(4800);
 
 beat("missed");
-await mark("alternate view\\s+caught", "bottom");
-await sleep(4200);
+await mark("missed:", "bottom");
+await sleep(3800);
+
+beat("dupes");
+await page.goto(`${BASE}/galleries/rings/dupes`, { waitUntil: "networkidle" });
+await glide(640, 120);
+await sleep(1200);
+for (const f of ["old-vs-original/695975b54028-old.jpg", "old-vs-original/59fa4870f7e0-original.jpg"]) {
+  const fig = page.locator(`figure[data-sha="${sha("demo/heather/" + f)}"]`);
+  const b = await fig.boundingBox();
+  if (!b) throw new Error(`dupes: ${f} not on screen`);
+  await glide(b.x + b.width / 2, b.y + b.height * 0.4, 900);
+  await sleep(2200);
+}
+await sleep(1200);
 
 beat("quality");
 await page.goto(`${BASE}/quality.html`, { waitUntil: "networkidle" });
 await glide(420, 30);
-await sleep(1800);
+await sleep(1600);
 const hd = await page.evaluate(() => document.querySelector("header").offsetHeight);
 for (const h of await page.locator("#rings h3").all()) {
   const y = await h.evaluate((el) => el.getBoundingClientRect().top + scrollY);
-  await smoothScrollTo(y - hd - 8, 1200);
+  await smoothScrollTo(y - hd - 8, 1100);
   await sleep(1500);
 }
-await sleep(600);
+await sleep(500);
 
 beat("sheet");
 await page.goto(`${BASE}/sheets/001.jpg`, { waitUntil: "load" });
 await sleep(3000);
 await clickAt(560, 250); // Chrome's image view: a click zooms to 100%
-await sleep(1500);
+await sleep(1200);
 await page.evaluate(() => window.scrollTo({ top: 0, left: 0 }));
-await smoothScrollTo(400, 3000);
+await smoothScrollTo(500, 3500);
 await sleep(1500);
 
-beat("review");
-const blurs = ["ring-cma-1916-223-blur.jpg", "ring-cma-1944-67-blur.jpg"].map((f) => sha("demo/images/" + f));
+beat("picks");
+const pick = sha("demo/heather/eval/10546ffe9c67.jpg"); // R009, label removed in evals/jewelry/labels.tsv
 await page.goto(`${BASE}/galleries/rings/`, { waitUntil: "networkidle" });
-await glide(600, 200);
-await sleep(1400);
-for (const s of blurs) {
-  const fig = page.locator(`figure[data-sha="${s}"]`);
-  const y = await fig.evaluate((el) => el.getBoundingClientRect().top + scrollY);
-  await smoothScrollTo(Math.max(0, y - 220), 1300);
-  await sleep(500);
-  await clickEl(fig.locator("img"));
-  await sleep(1100);
-}
+await glide(640, 300);
+await sleep(2000);
+await smoothScrollTo(900, 2500);
+await sleep(800);
+await smoothScrollTo(0, 1500);
+await sleep(1200);
+
+beat("remove");
+const fig = page.locator(`figure[data-sha="${pick}"]`);
+await clickEl(fig.locator("img"));
+await sleep(1500);
 await clickEl(page.locator("#save"));
 await page.waitForLoadState("load");
-await page.waitForFunction(() => /2 removed so far/.test(document.querySelector(".note")?.textContent ?? ""));
-await glide(500, 110, 500);
-await sleep(3200);
+await page.waitForFunction(() => /1 removed so far/.test(document.querySelector(".note")?.textContent ?? ""));
+await glide(560, 110, 500);
+await sleep(3000);
 
 beat("log");
 await terminal();
 await sleep(400);
 const removed = await run("cat out/galleries/rings/process/removed.tsv");
-if (removed.length !== 3) throw new Error(`removed.tsv: ${removed.length} lines`);
-await mark("blur\\.jpg");
+if (removed.length !== 2 || !removed[1].includes("10546ffe9c67")) throw new Error(`removed.tsv: ${removed.join(" | ")}`);
+await sleep(600);
+await run("grep -E '^id|10546ffe9c67' evals/jewelry/labels.tsv");
+await mark("10546ffe9c67");
 await sleep(4500);
+
+beat("upscale");
+await page.goto(`${BASE}/upscale-qc.html`, { waitUntil: "networkidle" });
+await sleep(1200);
+const sec = page.locator("section", { has: page.locator("h3", { hasText: "bef5bf2706b1" }) });
+const uy = await sec.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+const uhd = await page.evaluate(() => document.querySelector("header").offsetHeight);
+await smoothScrollTo(uy - uhd - 4, 1800);
+await sleep(1200);
+const pair = await sec.locator("img").all();
+for (const im of pair) {
+  const b = await im.boundingBox();
+  await glide(b.x + b.width / 2, b.y + Math.min(b.height / 2, 260), 900);
+  await sleep(2200);
+}
+await sleep(1500);
 
 beat("crop");
 await page.goto(`${BASE}/crop/`, { waitUntil: "networkidle" });
 await sleep(1500);
-const tile = page.locator('a[href="/crop/R020"]');
-await clickEl(tile);
-await page.waitForURL(/\/crop\/R020$/);
+const cropCode = codeOf("rings", "demo/heather/eval/17da7ad08831.jpg");
+await clickEl(page.locator(`a[href="/crop/${cropCode}"]`));
+await page.waitForURL(new RegExp(`/crop/${cropCode}$`));
 await page.waitForFunction(() => document.getElementById("cv").width > 50);
 await sleep(1300);
 const cv = await page.locator("#cv").boundingBox();
@@ -261,51 +301,31 @@ const corner = async (fx, fy, tx, ty) => {
   await page.mouse.up();
   await sleep(600);
 };
-await corner(0.002, 0.002, 0.2, 0.17);
-await corner(0.998, 0.998, 0.8, 0.83);
+await corner(0.002, 0.002, 0.16, 0.14);
+await corner(0.998, 0.998, 0.86, 0.88);
 const br = await page.locator("#br").boundingBox();
 await glide(br.x + br.width / 2, br.y + br.height / 2, 600);
 await page.mouse.down();
-await page.mouse.move(br.x + br.width * 0.6, br.y + br.height / 2, { steps: 25 });
+await page.mouse.move(br.x + br.width * 0.58, br.y + br.height / 2, { steps: 25 });
 await page.mouse.up();
 await sleep(800);
 await clickEl(page.locator("#save"));
 await page.waitForFunction(() => (document.getElementById("status")?.textContent ?? "").trim().length > 0);
 await sleep(3000);
 
-beat("gates");
+beat("score");
 await terminal();
+await page.evaluate(() => window.term.size(12.5));
 await sleep(400);
-const tests = await run("python3 -m pytest -q tests/test_words.py");
-if (!tests.some((l) => / passed/.test(l)) || tests.some((l) => / failed/.test(l))) throw new Error("word tests did not pass");
-await sleep(600);
-await run("python3 -m pytest -q --collect-only tests/test_words.py -k planted | head -8");
-await sleep(3500);
-
-beat("commons");
-// `clear` is the terminal's own job, not a process: typed, then the screen is cleared.
-await page.evaluate(() => window.term.type("clear"));
-await sleep(200);
-await page.evaluate(() => { window.term.clear(); window.term.done(); });
-await sleep(300);
-const plates = await run('python3 -m photocuration commons "Lavandula angustifolia Köhler" --binomial "Lavandula angustifolia" --limit 3 --json plates.json', { pace: 90 });
-await mark("licence|credit");
+const score = await run("python3 -m photocuration eval score", { pace: 70 });
+// The captions quote this table (beats.json): a take whose numbers differ from the captions is thrown away.
+for (const b of beats) for (const q of b.quotes ?? []) if (!score.join("\n").includes(q)) throw new Error(`eval score: "${q}" (beat ${b.id}) is not in the table`);
+await mark("^(as run|pick-v2)");
 await sleep(5000);
 
-beat("plate");
-const first = JSON.parse(readFileSync(join(CLONE, "plates.json"), "utf8")).candidates[0];
-if (!first || !/Plate 60/.test(first.title) || !/^Public domain|^CC0/.test(first.licence)) throw new Error(`commons: unexpected first plate ${first?.title}`);
-writeFileSync(join(TAKE, "plate.json"), JSON.stringify(first, null, 2));
-const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
-writeFileSync(join(TAKE, "plate.html"), `<!doctype html><meta charset="utf-8"><style>
-@font-face { font-family: Fira; font-weight: 400; src: url(file://${FONTS}/fira-sans-400-latin.woff2); }
-* { margin: 0; box-sizing: border-box; } body { height: 100vh; background: #1c1b19; display: flex; align-items: center; gap: 48px; padding: 28px 64px; font-family: Fira, sans-serif; }
-img { height: calc(100vh - 56px); box-shadow: 0 6px 30px rgba(0,0,0,.5); } div { color: #d8d4cc; font-size: 17px; line-height: 1.5; max-width: 560px; }
-b { display: block; color: #F7941E; font-weight: 400; font-size: 15px; letter-spacing: .04em; text-transform: uppercase; margin: 18px 0 4px; } b:first-child { margin-top: 0; }
-</style><img src="${esc(first.original)}" alt=""><div><b>Licence</b>${esc(first.licence)}<b>Credit</b>${esc(first.credit)}<b>Source</b>${esc(decodeURIComponent(first.source))}</div>`);
-await page.goto("file://" + join(TAKE, "plate.html"), { waitUntil: "load", timeout: 60000 });
-if (!(await page.evaluate(() => document.images[0].naturalWidth > 0))) throw new Error("plate image did not load");
-await sleep(5500);
+beat("caught");
+await mark("^pick-v2");
+await sleep(4500);
 
 log("story-end");
 await sleep(300);

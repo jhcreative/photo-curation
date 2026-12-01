@@ -15,7 +15,8 @@ first was the worst version of each picture.
 
 That is the job this chapter follows: find every photograph once, match each tired web copy back to the original it
 came from, let a model take the first pass through thousands of them, and give a person the final word on every one.
-It took seven weeks, from the first scan on October 4 to 228 published pieces on November 23.
+It took seven weeks, from the first scan on October 4 to a portfolio of 228 pieces on November 23, which went live
+with her new site on November 28.
 
 ## Finding every photograph once
 
@@ -29,8 +30,8 @@ jewelry was copied out.
 Ingest then read every candidate, hashed it with SHA-256 and kept one original per hash, along with every path where
 that hash had been found. The result was **4,038 unique jewelry images**. The filenames carried more than anyone had
 written down elsewhere: metal and karat (`18kwht`, `omGOLDY22k`), the year, and the names of her house lines. The
-engine in this repo keeps that pattern: `archive/ingest.py` opens sources read-only and fails loudly if any of them
-changed during the run.
+engine in this repo keeps that pattern: `src/photocuration/archive/ingest.py` opens sources read-only and fails
+loudly if any of them changed during the run.
 
 ## Old copies, better originals
 
@@ -80,7 +81,7 @@ The fourth attempt was a hand editor in the browser: drag a frame, pick an aspec
 tone curve, and see the result on black. Edits are stored as parameters and applied to the untouched original, so
 nothing is lost by trying. The same notes record that building the editor first would have saved three rounds, and the
 team took a standing rule from it: once a person has corrected a machine twice on a matter of taste, the next step is a
-screen for that person, never another pass. The editor is in this repo as `archive/cropper.py`.
+screen for that person, never another pass. The editor is in this repo as `src/photocuration/archive/cropper.py`.
 
 ## What "silver" meant
 
@@ -95,8 +96,8 @@ materials were published as best guesses for her to correct, and her edit wins o
 
 ## 228 pieces
 
-On November 23, 228 pieces were published to her portfolio across four category pages, every photograph linked to its
-piece and every piece ending with its metals and stones. The portfolio is live at
+On November 23, 228 pieces were published to her new portfolio across four category pages, every photograph linked to
+its piece and every piece ending with its metals and stones. The site went live on November 28 at
 [heather-reilly.com](https://heather-reilly.com).
 
 ## Measuring the model against the person
@@ -106,9 +107,12 @@ whether a person kept it. `evals/` holds the harness that scores a model's picks
 must clear written in code and the model ID and the prompt's SHA-256 on every score row.
 
 Photographs of customers' hands, of pieces held in a hand, of Heather at her bench and of her family never enter this
-repo or its numbers. They are left out for the sake of the people in them. With those 553 photographs set aside, the
-public set is 539 photographs that Claude placed in a gallery. As run, the person kept 209 of them, a precision of
-**0.388**: fewer than two in five of Claude's picks survived.
+repo or its numbers. They are left out for the sake of the people in them: 553 photographs by their category, and 35
+more taken out when two of the team's AI agents, Pete and then Orly on a second look, checked every photograph before
+it shipped. Those showed a hand or a person in the frame, a cufflink worn on a shirt cuff, a name, a phone number or a
+private paper, and one was a trade-show case nobody could confirm as her work. The 267 trinkets, built but never
+reviewed, have no label and are left out too. That leaves a public set of **504** photographs that Claude placed in a
+gallery. As run, the person kept 188 of them, a precision of **0.373**: fewer than two in five of Claude's picks survived.
 
 The same task then ran again through the API on `claude-sonnet-5-5`, twice, so the change could be measured rather
 than assumed. The first prompt was a plain description of the job. The second added a rubric written from the
@@ -116,31 +120,36 @@ removals themselves: what the person had taken out, and why.
 
 | Run | Prompt | Precision | Removals caught |
 |---|---|---|---|
-| As run | the original tagging | 0.388 (209 of 539) | none: all 539 were its picks |
-| Rerun v1 | plain | 0.369 | 31 of 330 |
-| Rerun v2 | rubric from the removals | 0.638 | 262 of 330 (0.794) |
-| Rerun v2, held-out half | rubric from the removals | 0.621 | 0.807 |
+| As run | the original tagging | 0.373 (188 of 504) | none: all 504 were its picks |
+| Rerun v1 | plain | 0.363 | 26 of 316 |
+| Rerun v2 | rubric from the removals | 0.648 | 254 of 316 (0.804) |
+| Rerun v2, held-out half | rubric from the removals | 0.622 | 0.812 |
 
 The plain prompt did no better than the original pass. The gain came from writing down what the person removed.
 Because the rubric was written from half the labels, the held-out half is the fair number, and on it the model's
-agreement with the person was **0.698** against a bar of 0.70. It misses by 0.002. Both reruns together cost
-**USD 2.67**.
+agreement with the person is **0.723** against a bar of 0.70. The reruns were first scored on 539 photographs, before
+the last 35 came out, and there the same half scored 0.698 and missed the bar by 0.002. The model's answers did not
+change between the two; the set did. Read it as at the bar, not over it. `evals/jewelry/baseline.md` gives both
+tables. Every API call in the measurement, the two reruns and two small checks, cost about **USD 2.70** in all.
 
 What these numbers cannot tell you:
 
-- The rubric was counted on half the labels, so only the other half tests it.
+- The rubric was counted on half the labels, so only the other half tests it. The rubric prompt also gives the model
+  each photograph's original pixel size, which the plain prompt never saw.
 - Each prompt ran once; a second run of the same prompt would move the numbers by an amount nobody has measured yet.
 - One person did all the reviewing, so the labels are one person's taste.
 - Only removals were labelled. Nothing records a photograph the person would have added.
 - The scoring judges each photograph alone, and some of what the person removed was redundancy: a good photo of a
   ring already shown three times. Per-photo scoring cannot see that.
 
-`python3 -m photocuration eval` reruns the scored picks on the published photographs in `demo/heather/`, so anyone
-with an API key can check these numbers or try a better prompt against the same labels.
+`python3 -m photocuration eval score` re-scores the recorded runs with no API key, and `eval run` reruns the picks on
+the published photographs in `demo/heather/eval/`, so anyone with an API key can check these numbers or try a better
+prompt against the same labels.
 
 ## What came into this repo
 
 The tools from this archive are the engine here, with every gallery name and path moved into one config file: the
 SHA-256 ingest, the near-repeat groups, the sharpness tiers, the contact sheets and the step that records the model's
-answers, the review page and its removal log, the crop editor and the upscale check. Each file's header names the
-script in `heather-reilly/` it was lifted from. The demo set in `demo/heather/` is her finished, published work.
+answers, the review page and its removal log, the crop editor and the upscale check. Each file's header names its source,
+a script in `heather-reilly/`. The demo set in `demo/heather/` is photographs of her pieces: the 504 the measurement
+scores, kept and removed alike, and old copies beside the originals they came from.

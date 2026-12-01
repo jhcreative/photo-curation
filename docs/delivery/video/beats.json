@@ -1,14 +1,19 @@
 {
-  "about": "The screencast's script (V1): one silent, captioned walk through the engine on the demo set (demo/, CC0 museum jewelry) and nothing else. record.mjs plays the beats in order on a fresh clone and logs when each starts; render.mjs turns that log into the EDL (edl.json), the MP4 and the captions. Captions: sentence case, plain words, no dashes (PQ-34), no hedging (PQ-5b), no sentence ends on a preposition (PQ-5c), one line each (PQ-5e). Terminal beats run the real command at the moment shown and print its real output; the only change to that output is the clone's absolute path, shown as the repo root (./).",
+  "about": "The screencast's script (V1): one silent, captioned walk through the engine on the demo set (demo/heather/, Heather Reilly's jewelry photographs, published with her consent: docs/consent/). record.mjs plays the beats in order on a fresh clone and logs when each starts; render.mjs turns that log into the EDL (edl.json), the MP4 and the captions. Captions: sentence case, plain words, no dashes (PQ-34), no hedging (PQ-5b), no sentence ends on a preposition (PQ-5c), one line each (PQ-5e). Terminal beats run the real command at the moment shown and print its real output; the only change to that output is the clone's absolute path, shown as the repo root (./). The eval beat reads the stored predictions (eval score); nothing calls a model on camera. A caption's {files} is filled from the take's own demo output; demo_quotes and quotes are checked against the real output during the take, and a mismatch throws the take away.",
+  "examples": {
+    "dupes": "rings: old-vs-original/695975b54028-old.jpg (an old copy with a colour cast) and its original, 59fa4870f7e0-original.jpg, proposed as the keeper (found by hash)",
+    "removal": "rings, demo/heather/eval/10546ffe9c67.jpg: label removed in evals/jewelry/labels.tsv",
+    "upscale": "bef5bf2706b1: 820 x 804 to 1640 x 1608; the result is cleaner and adds nothing (1892a95767e1 was set aside: its result shows engraving the original doesn't)",
+    "crop": "rings, demo/heather/eval/17da7ad08831.jpg (found by hash; gallery codes shift when the set changes)"
+  },
   "cards": {
     "open": {
       "seconds": 6,
       "title": "Photo Curation",
       "lines": [
         "One small engine for curating photos with a model and a person.",
-        "Shown here on 223 jewelry photos from a museum's open access collection."
+        "Shown on Heather Reilly's jewelry archive, published with her consent."
       ],
-      "foot": "Every image in this video is CC0 or public domain.",
       "link": "github.com/jhcreative/photo-curation"
     },
     "close": {
@@ -21,18 +26,53 @@
     }
   },
   "beats": [
-    { "id": "folder", "caption": "A messy folder: 223 files, with planted copies, re-encodes and blurs." },
-    { "id": "demo", "caption": "One command ingests, dedupes, measures and files every photo." },
-    { "id": "unique", "caption": "Ingest keeps one original per hash: 217 unique photos." },
-    { "id": "caught", "caption": "Every planted copy, re-encode and blur is caught." },
-    { "id": "missed", "caption": "Three alternate views slip through, and the check names them." },
+    { "id": "archive", "caption": "A messy archive: old low resolution copies and bad edits beside their originals." },
+    { "id": "demo", "caption": "One command ingests, dedupes, measures and files all {files} photos." },
+    {
+      "id": "paired",
+      "caption": "30 of 31 old copies find their original, and the original is kept every time.",
+      "demo_quotes": [
+        "old versions: 31",
+        "paired with their original: 30",
+        "original proposed as the keeper: 30"
+      ]
+    },
+    {
+      "id": "missed",
+      "caption": "One old copy slips through, and the check names it.",
+      "demo_quotes": [
+        "missed: edb17a04d0a1-old.jpg"
+      ]
+    },
+    { "id": "dupes", "caption": "Here an old copy with a colour cast is paired back to its original, kept in green." },
     { "id": "quality", "caption": "Quality tiers sort every photo: ready, upscale, look or cut." },
     { "id": "sheet", "caption": "A contact sheet: the archive the way the model reads it." },
-    { "id": "review", "caption": "A person removes photos from the picks. Here, two blurred copies." },
-    { "id": "log", "caption": "Each removal is logged, so a rebuild never brings it back." },
+    {
+      "id": "picks",
+      "caption": "Every photo on this page was one of Claude's picks. John removed 316 of 504.",
+      "quotes": [
+        "504 photos",
+        "316 removed"
+      ]
+    },
+    { "id": "remove", "caption": "A person removes a pick, and the page saves the removal." },
+    { "id": "log", "caption": "The removal is logged in removed.tsv. John removed this photo too." },
+    { "id": "upscale", "caption": "An upscaler's result beside the original, checked by a person at 100%." },
     { "id": "crop", "caption": "A person crops by hand, because the machine's crops looked worse." },
-    { "id": "gates", "caption": "Code gates check every drafted word, and the tests plant defects to prove it." },
-    { "id": "commons", "caption": "For an article, a Commons query returns public domain plates with licence and credit." },
-    { "id": "plate", "caption": "The first result: Köhler's plate of true lavender, 1887." }
+    {
+      "id": "score",
+      "caption": "Scored against John's removals, precision rises from 0.373 as run to 0.648.",
+      "quotes": [
+        "0.373",
+        "0.648"
+      ]
+    },
+    {
+      "id": "caught",
+      "caption": "The better prompt catches 254 of John's 316 removals and meets the bar in code.",
+      "quotes": [
+        "254 of 316"
+      ]
+    }
   ]
 }
