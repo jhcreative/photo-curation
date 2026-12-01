@@ -1,0 +1,29 @@
+/* The crop editor's styles. Provenance: private-client/galleries/tools/cropper.py (STYLE). */
+:root{--bg:#1b1b1b;--ink:#eee;--mute:#999;--line:#3a3a3a;--acc:#f0b429}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,system-ui,sans-serif}
+a{color:var(--ink)}header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);
+padding:10px 16px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}header b{font-size:15px}.mute{color:var(--mute)}
+.sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;padding:16px}
+.sheet a{display:block;text-decoration:none;position:relative}
+.sheet img{width:100%;aspect-ratio:1;object-fit:contain;display:block}
+.sheet span{display:block;font-size:11px;padding:4px 6px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+button,select{font:inherit;background:#2a2a2a;color:var(--ink);border:1px solid #4a4a4a;border-radius:6px;padding:6px 12px;cursor:pointer}
+button.primary{background:var(--acc);color:#000;border-color:var(--acc);font-weight:600}button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+/* The editor holds the whole desktop window: nothing scrolls out of the frame, the tools, the preview and the
+   actions are always on screen (John, 2026-11-23). Only the image may move inside its own frame. */
+body.edit{display:grid;grid-template-rows:auto minmax(0,1fr);height:100vh;overflow:hidden}
+header .nav{margin-left:auto;display:flex;gap:16px}
+.ed{display:grid;grid-template-columns:270px minmax(0,1fr) 300px;gap:12px;padding:12px;min-height:0}
+.stage{position:relative;user-select:none;touch-action:none;background:#111;display:flex;align-items:center;
+justify-content:center;min-height:0;min-width:0;overflow:auto;border-radius:6px}
+.stage canvas{display:block}.side{display:flex;flex-direction:column;gap:10px;min-height:0}
+.box{border:1px solid var(--line);border-radius:8px;padding:10px}.box h3{margin:0 0 8px;font-size:12px;color:var(--mute);font-weight:500}
+.grow{flex:1;min-height:0;display:flex;flex-direction:column}.fit{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.row{display:flex;gap:6px;flex-wrap:wrap}#aspects button{padding:4px 8px}
+label{display:grid;grid-template-columns:72px 1fr 32px;gap:8px;align-items:center;margin:4px 0}
+input[type=range]{width:100%}#curve{background:#111;border:1px solid var(--line);border-radius:6px;cursor:crosshair}
+#prev{background:#000;border-radius:6px}#prev canvas{max-width:100%;max-height:100%}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}.actions .primary{grid-column:1/-1}
+.status{color:var(--acc)}
+@media (max-width:900px){body.edit{display:block;height:auto;overflow:auto}.ed{grid-template-columns:1fr}.stage{height:60vh}
+#cwrap{height:260px}#prev{height:300px}}

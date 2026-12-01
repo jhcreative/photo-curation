@@ -1,0 +1,13 @@
+# everything the engine writes
+out/
+*.sqlite
+*.sqlite-journal
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+*.egg-info/
+build/
+dist/
+.DS_Store

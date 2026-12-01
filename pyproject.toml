@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "photocuration"
+version = "0.1.0"
+description = "Curating photos with a model and a person: SHA-256 archive, near-repeat groups, sharpness tiers, contact sheets, a review page that logs every removal."
+requires-python = ">=3.11"
+# The one dependency: Pillow reads, measures and writes every image. Everything else is the standard library.
+dependencies = ["Pillow>=10.3"]
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+
+[project.scripts]
+photocuration = "photocuration.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"photocuration.archive" = ["static/*.js", "static/*.css"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

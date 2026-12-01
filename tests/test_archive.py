@@ -1,0 +1,309 @@
+"""The archive engine on small synthetic photos: every step, and the promises each makes.
+
+    python3 -m pytest tests/        (or: python3 -m unittest discover tests)
+"""
+import csv
+import io
+import json
+import random
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from PIL import Image, ImageDraw, ImageFilter  # noqa: E402
+
+from photocuration import config as config_mod  # noqa: E402
+from photocuration.__main__ import _delegate  # noqa: E402
+from photocuration.archive import catalog as C  # noqa: E402
+from photocuration.archive import cropper, dedupe, galleries, ingest, quality, review, sheets  # noqa: E402
+
+
+def photo(seed: int, size=(1400, 1000)) -> Image.Image:
+    """A made-up product shot: a plain ground and a few sharp-edged shapes with fine texture."""
+    rng = random.Random(seed)
+    im = Image.new("RGB", size, (235, 235, 230))
+    d = ImageDraw.Draw(im)
+    for _ in range(6):
+        W, H = size
+        x, y = rng.randrange(W // 7, W * 4 // 7), rng.randrange(H // 7, H * 4 // 7)
+        w, h = rng.randrange(W // 16, W // 4), rng.randrange(H // 12, H // 3)
+        col = tuple(rng.randrange(20, 220) for _ in range(3))
+        (d.ellipse if rng.random() < .5 else d.rectangle)((x, y, x + w, y + h), fill=col, outline=(0, 0, 0), width=3)
+    for _ in range(400):  # fine detail, so sharpness has something to measure
+        x, y = rng.randrange(size[0]), rng.randrange(size[1])
+        d.line((x, y, x + rng.randrange(-12, 12), y + rng.randrange(-12, 12)), fill=(30, 30, 30), width=1)
+    return im
+
+
+def save(im: Image.Image, path: Path, q: int = 90) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    im.save(path, "JPEG", quality=q)
+    return path
+
+
+class Workspace(unittest.TestCase):
+    """A config, five photos and their planted problems in a temporary folder; the pipeline run once."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp())
+        src = cls.tmp / "photos"
+        cls.a = save(photo(1), src / "ring-a.jpg")
+        shutil.copyfile(cls.a, src / "ring-a-copy.jpg")                          # exact copy
+        save(photo(1).resize((980, 700)), src / "ring-a-small.jpg", q=55)        # re-encoded copy
+        save(photo(1).filter(ImageFilter.GaussianBlur(6)), src / "ring-a-blur.jpg")  # blurred copy
+        save(photo(2), src / "ring-b.jpg")
+        save(photo(3, (600, 450)), src / "ring-c.jpg")                           # small
+        save(photo(4), src / "brooch-d.jpg")
+        (cls.tmp / "notes.tsv").write_text("file\tnote\nring-a.jpg\tgold ring with carved frog\n")
+        (cls.tmp / "pc.toml").write_text(
+            'workspace = "ws"\nsources = ["photos"]\n'
+            'notes = { file = "notes.tsv" }\n'
+            'categories = [{ name = "ring", code = "R", match = "^ring-" }, { name = "brooch", code = "B", match = "^brooch-" }]\n'
+            'galleries = [{ name = "rings", categories = ["ring"], moves_to = ["brooches"] },'
+            ' { name = "brooches", categories = ["brooch"], moves_to = ["rings"] }]\n'
+            '[review]\nport = 8779\n')
+        cls.cfg = config_mod.load(cls.tmp / "pc.toml")
+        cls.ingested = ingest.ingest(cls.cfg)
+        galleries.build(cls.cfg)
+        cls.tiers = quality.run(cls.cfg)
+        cls.groups = dedupe.candidates(cls.cfg, "rings")
+        cls.dupes = dedupe.score(cls.cfg, "rings", unconfirmed_ok=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def manifest(self, g="rings"):
+        return {r["code"]: r for r in galleries.read_manifest(self.cfg, g)}
+
+    def code_of(self, name):
+        sha = C.sha256(self.tmp / "photos" / name)
+        return next(r["code"] for r in self.manifest().values() if r["sha"] == sha)
+
+    # ingest
+    def test_exact_copy_is_one_image_with_two_sources(self):
+        self.assertEqual(self.ingested["candidates"], 7)
+        self.assertEqual(self.ingested["dup"], 1)
+        self.assertEqual(self.ingested["images"], 6)
+        db = C.connect(self.cfg.catalog)
+        n = db.execute("SELECT count(*) FROM source WHERE sha=?", (C.sha256(self.a),)).fetchone()[0]
+        self.assertEqual(n, 2)
+
+    def test_sources_stored_relative_never_absolute(self):
+        db = C.connect(self.cfg.catalog)
+        for (p,) in db.execute("SELECT path FROM source"):
+            self.assertFalse(Path(p).is_absolute(), p)
+
+    def test_reingest_is_all_known(self):
+        res = ingest.ingest(self.cfg, quiet=True)
+        self.assertEqual((res["new"], res["known"]), (0, 7))
+
+    def test_tags_from_filename_and_notes(self):
+        db = C.connect(self.cfg.catalog)
+        t = C.effective(db)[C.sha256(self.a)]
+        self.assertEqual(t["category"], "ring")
+        self.assertEqual(t["note"], "gold ring with carved frog")
+
+    def test_codes_are_stable_across_rebuilds(self):
+        before = {r["sha"]: r["code"] for r in self.manifest().values()}
+        galleries.build(self.cfg)
+        self.assertEqual(before, {r["sha"]: r["code"] for r in self.manifest().values()})
+
+    # dhash and dedupe
+    def test_dhash_near_for_copies_far_for_others(self):
+        db = C.connect(self.cfg.catalog)
+        dh = dict(db.execute("SELECT sha, dhash FROM image"))
+        a = dh[C.sha256(self.a)]
+        self.assertLessEqual(C.hamming(a, dh[C.sha256(self.tmp / "photos/ring-a-small.jpg")]), 10)
+        self.assertGreater(C.hamming(a, dh[C.sha256(self.tmp / "photos/ring-b.jpg")]), 10)
+
+    def test_candidates_group_the_copies_and_score_keeps_the_sharp_one(self):
+        groups = [{r["code"] for r in g} for g in self.groups]
+        family = {self.code_of(n) for n in ("ring-a.jpg", "ring-a-small.jpg", "ring-a-blur.jpg")}
+        self.assertIn(family, groups)
+        act = {d["code"]: d["action"] for d in self.dupes}
+        self.assertEqual(act[self.code_of("ring-a.jpg")], "keep")
+        self.assertEqual(act[self.code_of("ring-a-blur.jpg")], "remove")
+        self.assertTrue(all(d["confirmed"] == "no" for d in self.dupes))
+
+    def test_score_without_confirmed_groups_refuses(self):
+        with self.assertRaises(SystemExit):
+            dedupe.score(self.cfg, "rings")
+
+    # quality
+    def test_tiers(self):
+        q = {r["code"]: r for r in csv.DictReader(open(self.cfg.gallery_dir("rings") / "process/quality.tsv"), delimiter="\t")}
+        self.assertEqual(q[self.code_of("ring-a.jpg")]["tier"], "ready")
+        self.assertEqual(q[self.code_of("ring-a-blur.jpg")]["tier"], "look")
+        self.assertEqual(q[self.code_of("ring-a-small.jpg")]["tier"], "upscale")
+        self.assertEqual(q[self.code_of("ring-c.jpg")]["tier"], "cut")
+
+    def test_tier_thresholds(self):
+        self.assertEqual(quality.tier(self.cfg, 1600, 20), "ready")
+        self.assertEqual(quality.tier(self.cfg, 1600, 5), "look")
+        self.assertEqual(quality.tier(self.cfg, 900, 20), "upscale")
+        self.assertEqual(quality.tier(self.cfg, 600, 50), "cut")
+
+    def test_jpeg_quality_estimate(self):
+        for q in (55, 75, 90):
+            b = io.BytesIO()
+            photo(9).save(b, "JPEG", quality=q)
+            b.seek(0)
+            self.assertLessEqual(abs(quality.jpeg_quality(Image.open(b)) - q), 2)
+
+    @unittest.skipUnless(shutil.which("magick"), "ImageMagick not installed")
+    def test_sharpness_matches_imagemagick(self):
+        """The original measured with ImageMagick; the Pillow port must give the same number."""
+        for p in (self.a, self.tmp / "photos/ring-a-blur.jpg"):
+            im_ = subprocess.run(["magick", str(p), "-colorspace", "gray", "-resize", "600x600", "-define",
+                                  "convolve:scale=!", "-morphology", "Convolve", "Laplacian:0", "-format",
+                                  "%[fx:standard_deviation*1000]", "info:"], capture_output=True, text=True).stdout
+            ours = quality.sharpness(Image.open(p))
+            self.assertAlmostEqual(ours, float(im_), delta=max(0.5, float(im_) * 0.05))
+
+    # sheets
+    def test_sheets_make_and_apply(self):
+        imgs, n = sheets.make(self.cfg, per=4)
+        self.assertEqual((imgs, n), (6, 2))
+        out = sheets.out_dir(self.cfg)
+        self.assertTrue((out / "001.jpg").exists() and (out / "PROMPT.md").exists())
+        (out / "001.json").write_text(json.dumps({"1": {"category": "brooch", "note": "a test"}}))
+        self.assertEqual(sheets.apply(self.cfg, "001.json"), 2)
+        for bad in ({"1": {"price": "9"}}, {"9": {"note": "x"}}, {"1": {"category": "tiara"}}):
+            (out / "001.json").write_text(json.dumps(bad))
+            with self.assertRaises(ValueError):
+                sheets.apply(self.cfg, "001.json")
+        db = C.connect(self.cfg.catalog)  # undo, so other tests see filename categories
+        db.execute("DELETE FROM tag WHERE source='claude'")
+        db.commit()
+
+
+class Review(unittest.TestCase):
+    """Removal and move: logged, never silent, never bring a photo back, never delete an original."""
+
+    def setUp(self):
+        Workspace.setUpClass.__func__(self.__class__)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_remove_logs_and_survives_rebuild(self):
+        rows = galleries.read_manifest(self.cfg, "rings")
+        victim = rows[0]
+        orig = self.cfg.workspace / victim["file"]
+        self.assertEqual(review.remove(self.cfg, "rings", [victim["sha"], "not-a-sha"]), 1)
+        log = (self.cfg.gallery_dir("rings") / "process/removed.tsv").read_text().splitlines()
+        self.assertEqual(log[0].split("\t"), ["sha", "file", "note", "removed_at"])
+        fields = log[1].split("\t")
+        self.assertEqual(fields[0], victim["sha"])
+        self.assertTrue(fields[1].startswith("photos/"))
+        self.assertRegex(fields[3], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$")
+        self.assertTrue(orig.exists(), "the library original must survive a removal")
+        galleries.build(self.cfg)
+        self.assertNotIn(victim["sha"], {r["sha"] for r in galleries.read_manifest(self.cfg, "rings")})
+
+    def test_move_is_logged_and_kept_by_rebuild(self):
+        sha = galleries.read_manifest(self.cfg, "rings")[0]["sha"]
+        self.assertEqual(review.move(self.cfg, "rings", "brooches", [sha]), 1)
+        galleries.build(self.cfg)
+        self.assertIn(sha, {r["sha"] for r in galleries.read_manifest(self.cfg, "brooches")})
+        self.assertTrue((self.cfg.gallery_dir("rings") / "process/moved.tsv").exists())
+        with self.assertRaises(ValueError):
+            review.move(self.cfg, "rings", "nowhere", [sha])
+
+    def test_server_refuses_cross_site_writes_and_hides_the_catalog(self):
+        from http.server import ThreadingHTTPServer
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), review.make_handler(self.cfg))
+        port = srv.server_address[1]
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            sha = galleries.read_manifest(self.cfg, "rings")[0]["sha"]
+            body = json.dumps({"gallery": "rings", "shas": [sha]}).encode()
+
+            def post(ctype, origin=None):
+                h = {"Content-Type": ctype}
+                if origin:
+                    h["Origin"] = origin
+                req = urllib.request.Request(f"http://127.0.0.1:{port}/api/remove", data=body, headers=h)
+                try:
+                    return urllib.request.urlopen(req).status
+                except urllib.error.HTTPError as e:
+                    return e.code
+            self.assertEqual(post("text/plain"), 415)
+            self.assertEqual(post("application/json", "http://evil.example"), 403)
+            self.assertEqual(len(galleries.read_manifest(self.cfg, "rings")), 5)
+            self.assertEqual(post("application/json"), 200)
+            self.assertEqual(len(galleries.read_manifest(self.cfg, "rings")), 4)
+            for path, want in (("/library/catalog.sqlite", 404), ("/galleries/rings/", 200), ("/crop/", 200)):
+                try:
+                    code = urllib.request.urlopen(f"http://127.0.0.1:{port}{path}").status
+                except urllib.error.HTTPError as e:
+                    code = e.code
+                self.assertEqual(code, want, path)
+        finally:
+            srv.shutdown()
+
+    def test_crop_is_non_destructive(self):
+        r = galleries.read_manifest(self.cfg, "rings")[0]
+        orig = self.cfg.workspace / r["file"]
+        before = C.sha256(orig)
+        res = cropper.save(self.cfg, {"slug": r["code"], "box": [10, 20, 410, 320], "rot": 90, "lut": list(range(256))})
+        self.assertEqual(res["size"], [400, 300])
+        self.assertEqual(Image.open(cropper.result_path(self.cfg, r["code"])).size, (400, 300))
+        self.assertEqual(C.sha256(orig), before)
+        self.assertIn(r["code"], cropper.edits(self.cfg))
+        for bad in ({"box": [0, 0, 10, 10]}, {"box": [0, 0, 400, 400], "rot": 45}, {"box": [0, 0, 400, 400], "lut": [1]}):
+            with self.assertRaises(ValueError):
+                cropper.save(self.cfg, {"slug": r["code"], **bad})
+        cropper.save(self.cfg, {"slug": r["code"], "reset": True})
+        self.assertFalse(cropper.result_path(self.cfg, r["code"]).exists())
+
+
+class Config(unittest.TestCase):
+    def test_bad_gallery_names_and_moves_refused(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "c.json"
+            p.write_text(json.dumps({"galleries": [{"name": "Bad Name"}]}))
+            with self.assertRaises(ValueError):
+                config_mod.load(p)
+            p.write_text(json.dumps({"galleries": [{"name": "a", "moves_to": ["b"]}]}))
+            with self.assertRaises(ValueError):
+                config_mod.load(p)
+
+    def test_demo_config_loads(self):
+        cfg = config_mod.load(ROOT / "demo/photocuration.toml")
+        self.assertEqual(cfg.workspace, ROOT / "out")
+        self.assertEqual(cfg.category_of("ring-cma-1916-658.jpg"), "ring")
+        self.assertEqual(cfg.category_of("earring-cma-1.jpg"), "earring")
+
+    def test_unbuilt_lane_says_so(self):
+        self.assertEqual(_delegate("no_such_module", []), 2)
+
+
+class Clean(unittest.TestCase):
+    """The engine was lifted from a private client repo: none of it may come along."""
+
+    def test_no_client_names_or_home_paths_in_src(self):
+        pat = re.compile(r"heather|rockstar|reilly|/Users/", re.I)
+        hits = []
+        pkg = ROOT / "src" / "photocuration"
+        mine = [*(pkg / "archive").rglob("*"), pkg / "__init__.py", pkg / "__main__.py", pkg / "config.py"]
+        for p in mine:  # this lane's files; the plan's grep over all of src/ is the release gate
+            if p.is_file() and p.suffix in (".py", ".js", ".css", ".toml", ".json", ".md"):
+                hits += [f"{p.relative_to(ROOT)}:{n}" for n, line in enumerate(p.read_text().splitlines(), 1)
+                         if pat.search(line)]
+        self.assertEqual(hits, [])
+
+if __name__ == "__main__":
+    unittest.main()
