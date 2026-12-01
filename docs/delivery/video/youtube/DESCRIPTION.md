@@ -1,4 +1,4 @@
-# YouTube copy: DRAFT until John's yes
+# YouTube copy: as published (https://youtu.be/qeBPlsLBCbw)
 
 **Title:** Photo Curation - One engine for curating photos with a model and a person
 

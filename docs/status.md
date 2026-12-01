@@ -20,7 +20,7 @@ None.
 | # | Work | Owner | Done when |
 |---|---|---|---|
 | G1 | Pinned on the profile after the Tailor demo (public: done 2026-12-01) | John | The repo is pinned |
-| V2 | The screencast on YouTube; the README's still links there. Up PRIVATE 2026-12-01: https://youtu.be/qeBPlsLBCbw (copy in `docs/delivery/video/youtube/`) | John makes it public after G1; Henry relinks | The README links YouTube |
+| V2 | Done 2026-12-01: the screencast is on YouTube (https://youtu.be/qeBPlsLBCbw) and the README links it | Henry | Done |
 
 ## Waiting on John
 

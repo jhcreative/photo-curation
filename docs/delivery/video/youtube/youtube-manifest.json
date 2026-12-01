@@ -1,10 +1,10 @@
 {
- "record": "/Users/johnhiemstra/jhc/curation/photo-curation/docs/delivery/video/youtube/youtube-uploads.{account}.json",
+ "record": "youtube-uploads.{account}.json",
  "playlist": null,
  "items": [
   {
    "key": "demo",
-   "file": "/Users/johnhiemstra/jhc/curation/photo-curation/docs/delivery/video/photo-curation-demo.mp4",
+   "file": "../photo-curation-demo.mp4",
    "title": "Photo Curation - One engine for curating photos with a model and a person",
    "description": "Highlights of curating a real jewelry archive with Photo Curation, original software created by John Hiemstra Creative.\n\nOne command ingests, dedupes, measures and files the archive, pairs each old copy back to its original, and sorts every photo into quality tiers. A model makes the picks on a contact sheet; a person removes picks, checks upscales at 100% and crops by hand, and every removal is logged and scored against the next prompt.\n\n0:00 The archive\n0:14 Ingest, dedupe and pair\n0:50 Quality tiers\n1:01 The contact sheet\n1:11 Picks and removals\n1:37 Checking an upscale\n1:49 Cropping by hand\n2:11 Scoring the prompt\n\nShown on Heather Reilly's jewelry archive, published with her consent.\n\ngithub.com/jhcreative/photo-curation\n\n#AgenticSDLC #ProductEngineering",
    "tags": [
@@ -14,7 +14,7 @@
     "John Hiemstra Creative"
    ],
    "category": "28",
-   "thumbnail": "/Users/johnhiemstra/jhc/curation/photo-curation/docs/delivery/video/stills/still-0003-open-card.png"
+   "thumbnail": "../stills/still-0003-open-card.png"
   }
  ]
 }

@@ -8,10 +8,11 @@ for an article.
 Built by **John Hiemstra** (design, architecture and every call a person made in these stories), working with a team
 of AI agents whose decisions and reviews are on the record in `docs/`.
 
-[![Photo Curation, the demo's opening card](docs/delivery/video/stills/still-0003-open-card.png)](docs/delivery/video/photo-curation-demo.mp4)
+[![Photo Curation, the demo's opening card](docs/delivery/video/stills/still-0003-open-card.png)](https://www.youtube.com/watch?v=qeBPlsLBCbw)
 
-**[Watch the demo](docs/delivery/video/photo-curation-demo.mp4)**, two and a half minutes, silent and captioned: the
-archive deduped, tiered and read by the model, then a person's removal, crop and the score against John's removals.
+**[Watch the demo on YouTube](https://www.youtube.com/watch?v=qeBPlsLBCbw)**, two and a half minutes, silent and captioned: the archive deduped, tiered and
+read by the model, then a person's removal, crop and the score against John's removals. The same video is in the repo
+as an [MP4](docs/delivery/video/photo-curation-demo.mp4).
 
 ## Who it serves
 
