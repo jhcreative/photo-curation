@@ -12,7 +12,7 @@ PROMPT.md, the instructions a model is given with each sheet. The model reads a 
 never guessed. Only the config's tag_fields are accepted. Nothing leaves the machine: the sheets are files; sending
 them to a model is a separate, deliberate step.
 
-Provenance: private-client/photo-archive/tools/claude_sheets.py, generalized: the field list and categories are config
+Provenance: heather-reilly/photo-archive/tools/claude_sheets.py, generalized: the field list and categories are config
 (the original's were jewelry fields), and the cells are numbered the same way.
 """
 from __future__ import annotations
@@ -68,7 +68,7 @@ def prompt(cfg: Config) -> str:
 
 def make(cfg: Config, per: int | None = None) -> tuple[int, int]:
     per = per or cfg["sheets"]["per"]
-    db = C.connect(cfg.catalog)
+    db = C.connect(cfg.catalog, cfg["tag_precedence"])
     shas = [s for (s,) in db.execute(
         "SELECT sha FROM image WHERE excluded IS NULL AND sha NOT IN (SELECT sha FROM tag WHERE source IN ('claude','human'))"
         " ORDER BY (SELECT min(path) FROM source WHERE source.sha=image.sha)")]
@@ -100,7 +100,7 @@ def apply(cfg: Config, jpath: str) -> int:
             if k == "category" and cats and v not in cats:
                 raise ValueError(f"{j.name} cell {cell}: category {v!r} is not in the config")
             rows.append((sha, k, str(v), "claude", now))
-    db = C.connect(cfg.catalog)
+    db = C.connect(cfg.catalog, cfg["tag_precedence"])
     try:
         db.executemany("INSERT OR REPLACE INTO tag VALUES (?,?,?,?,?)", rows)
         db.commit()

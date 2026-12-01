@@ -356,29 +356,74 @@ class Config(unittest.TestCase):
             with self.assertRaises(ValueError):
                 config_mod.load(p)
 
-    def test_demo_config_loads(self):
-        cfg = config_mod.load(ROOT / "demo/photocuration.toml")
+    def test_demo_config_loads_and_is_the_default(self):
+        cfg = config_mod.load(ROOT / "demo/heather/photocuration.toml")
         self.assertEqual(cfg.workspace, ROOT / "out")
-        self.assertEqual(cfg.category_of("ring-cma-1916-658.jpg"), "ring")
-        self.assertEqual(cfg.category_of("earring-cma-1.jpg"), "earring")
+        self.assertEqual(config_mod.find().resolve(), (ROOT / "demo/heather/photocuration.toml").resolve())
+        self.assertEqual(cfg["notes"]["category_column"], "gallery")
+        self.assertEqual(cfg.category_of("000f2600a7d5.jpg"), None)  # names carry no category: SOURCES.tsv does
+
+    def test_tag_precedence_refuses_unknown_or_repeated_sources(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "c.json"
+            for bad in (["human", "gut feeling"], ["claude", "claude"]):
+                p.write_text(json.dumps({"tag_precedence": bad}))
+                with self.assertRaises(ValueError):
+                    config_mod.load(p)
 
     def test_unbuilt_lane_says_so(self):
         self.assertEqual(_delegate("no_such_module", []), 2)
 
 
 class Clean(unittest.TestCase):
-    """The engine was lifted from a private client repo: none of it may come along."""
+    """The engine was lifted from a client repo: its provenance lines may name it, and nothing else may come along."""
 
-    def test_no_client_names_or_home_paths_in_src(self):
-        pat = re.compile(r"heather|rockstar|reilly|/Users/", re.I)
+    TEXT = (".py", ".js", ".css", ".toml", ".json", ".md", ".tsv", ".txt")
+
+    def test_client_named_only_in_provenance_and_the_demo_path(self):
+        pat = re.compile(r"heather|rockstar|reilly", re.I)
+        allowed = re.compile(r"heather-reilly/|demo/heather|\"heather\"")  # provenance lines; the demo's folder
         hits = []
         pkg = ROOT / "src" / "photocuration"
         mine = [*(pkg / "archive").rglob("*"), pkg / "__init__.py", pkg / "__main__.py", pkg / "config.py"]
         for p in mine:  # this lane's files; the plan's grep over all of src/ is the release gate
-            if p.is_file() and p.suffix in (".py", ".js", ".css", ".toml", ".json", ".md"):
+            if p.is_file() and p.suffix in self.TEXT:
                 hits += [f"{p.relative_to(ROOT)}:{n}" for n, line in enumerate(p.read_text().splitlines(), 1)
-                         if pat.search(line)]
+                         if pat.search(line) and not allowed.search(line)]
         self.assertEqual(hits, [])
+
+    def test_no_home_paths_anywhere_in_src_or_tests(self):
+        pat = re.compile("/" + "Users/|~/" + "jhc")  # split, so this line doesn't match itself
+        hits = []
+        for top in ("src", "tests"):
+            for p in (ROOT / top).rglob("*"):
+                if p.is_file() and p.suffix in self.TEXT:
+                    hits += [f"{p.relative_to(ROOT)}:{n}" for n, line in enumerate(p.read_text().splitlines(), 1)
+                             if pat.search(line)]
+        self.assertEqual(hits, [])
+
+    def test_filename_outranks_claude_by_default(self):
+        """The archive's lesson: Claude called platinum and white gold "silver"; the artist's file names had it right."""
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            save(photo(9, (300, 200)), t / "photos" / "ring-plat.jpg")
+            (t / "pc.toml").write_text('workspace = "ws"\nsources = ["photos"]\n'
+                                       'categories = [{ name = "ring", code = "R", match = "^ring-" },'
+                                       ' { name = "brooch", code = "B" }]\n')
+            cfg = config_mod.load(t / "pc.toml")
+            ingest.ingest(cfg, quiet=True)
+            sha = C.sha256(t / "photos" / "ring-plat.jpg")
+            db = C.connect(cfg.catalog, cfg["tag_precedence"])
+            db.execute("INSERT INTO tag VALUES (?, 'category', 'brooch', 'claude', 0)", (sha,))
+            db.commit()
+            self.assertEqual(C.effective(db)[sha]["category"], "ring")      # the file name wins
+            db.close()
+            db = C.connect(cfg.catalog, ["claude", "filename"])              # a config may rank the model first
+            self.assertEqual(C.effective(db)[sha]["category"], "brooch")
+            db.execute("INSERT INTO tag VALUES (?, 'category', 'ring', 'human', 0)", (sha,))
+            db.commit()
+            self.assertEqual(C.effective(db)[sha]["category"], "ring")      # and a person outranks both, always
+            db.close()
 
 if __name__ == "__main__":
     unittest.main()

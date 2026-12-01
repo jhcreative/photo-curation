@@ -1,11 +1,13 @@
 """The catalog: one row per unique image (by SHA-256), every path it was found at, and ranked tags.
 
-Provenance: lifted from private-client/photo-archive/tools/ingest.py (SCHEMA, sha256, open_image, exif_of, dhash) and
-private-client/photo-archive/tools/tags.py (the `effective` view and the source ranking), generalized: the drive layout
+Provenance: lifted from heather-reilly/photo-archive/tools/ingest.py (SCHEMA, sha256, open_image, exif_of, dhash) and
+heather-reilly/photo-archive/tools/tags.py (the `effective` view and the source ranking), generalized: the drive layout
 is gone (a source is a path relative to the config's folder), and a 'notes' source carries a reviewer's notes file.
 
-Tags rank, strongest first: human > claude > exif > filename > notes > folder > mtime. A 'human' row is never written by
-a script; every consumer reads the `effective` view, never a raw source.
+Tags rank, strongest first, by default: human > filename > notes > claude > exif > folder > mtime (config
+`tag_precedence` reorders them). The artist's own file name outranks the model: on the archive this came from, Claude
+called platinum and white gold "silver", and the file names had it right. A 'human' row is never written by a script;
+every consumer reads the `effective` view, never a raw source.
 """
 from __future__ import annotations
 
@@ -36,20 +38,36 @@ CREATE TABLE IF NOT EXISTS failure (path TEXT, reason TEXT, at INTEGER);
 CREATE TABLE IF NOT EXISTS run (
   id INTEGER PRIMARY KEY, started INTEGER, finished INTEGER,
   candidates INTEGER, known INTEGER, new INTEGER, dup INTEGER, failed INTEGER, sources_changed INTEGER);
-DROP VIEW IF EXISTS effective;
-CREATE VIEW effective AS
-SELECT sha, field, value, source FROM (
-  SELECT t.*, ROW_NUMBER() OVER (PARTITION BY sha, field ORDER BY CASE source
-    WHEN 'human' THEN 0 WHEN 'claude' THEN 1 WHEN 'exif' THEN 2 WHEN 'filename' THEN 3
-    WHEN 'notes' THEN 4 WHEN 'folder' THEN 5 ELSE 6 END) AS rk
-  FROM tag t) WHERE rk = 1;
 """
 
 
-def connect(path: Path) -> sqlite3.Connection:
+SOURCES = ("human", "filename", "notes", "claude", "exif", "folder", "mtime")  # the default precedence
+
+
+def precedence(order=None) -> list[str]:
+    """The tag sources strongest first: the given order, then any source it leaves out, in the default order. A person
+    ('human') goes first unless the order places them itself."""
+    order = list(order or SOURCES)
+    bad = [s for s in order if s not in SOURCES]
+    if bad or len(set(order)) != len(order):
+        raise ValueError(f"tag_precedence {order}: each of {', '.join(SOURCES)} at most once")
+    if "human" not in order:
+        order = ["human"] + order
+    return order + [s for s in SOURCES if s not in order]
+
+
+def view_sql(order=None) -> str:
+    cases = " ".join(f"WHEN '{s}' THEN {i}" for i, s in enumerate(precedence(order)))
+    return ("DROP VIEW IF EXISTS effective;\nCREATE VIEW effective AS\nSELECT sha, field, value, source FROM (\n"
+            f"  SELECT t.*, ROW_NUMBER() OVER (PARTITION BY sha, field ORDER BY CASE source {cases} ELSE 99 END) AS rk\n"
+            "  FROM tag t) WHERE rk = 1;\n")
+
+
+def connect(path: Path, order=None) -> sqlite3.Connection:
+    """Open (or create) the catalog; the `effective` view is rebuilt with the given tag precedence on every open."""
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(path)
-    db.executescript(SCHEMA)
+    db.executescript(SCHEMA + view_sql(order))
     return db
 
 

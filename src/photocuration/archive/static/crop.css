@@ -1,4 +1,4 @@
-/* The crop editor's styles. Provenance: private-client/galleries/tools/cropper.py (STYLE). */
+/* The crop editor's styles. Provenance: heather-reilly/galleries/tools/cropper.py (STYLE). */
 :root{--bg:#1b1b1b;--ink:#eee;--mute:#999;--line:#3a3a3a;--acc:#f0b429}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,system-ui,sans-serif}
 a{color:var(--ink)}header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);

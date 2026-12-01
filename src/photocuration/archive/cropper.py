@@ -13,7 +13,7 @@ applied to the untouched library original, which is never written (originals are
 goes to <workspace>/crop/out/<code>.jpg. The server applies the page's own table, so what is saved is exactly what was
 previewed. "Reset" deletes the result and the edit. No resize: a crop, a turn and a tone table only.
 
-Provenance: private-client/galleries/tools/cropper.py, generalized: photos come from the config's galleries by code
+Provenance: heather-reilly/galleries/tools/cropper.py, generalized: photos come from the config's galleries by code
 instead of a site's cover list; results go to the workspace instead of a site's media folder; the site-delete flow
 (and its ledger) is gone.
 """

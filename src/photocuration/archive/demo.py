@@ -1,16 +1,17 @@
-"""The whole archive pipeline on the demo set, end to end, and a check of what it caught against what was planted.
+"""The whole archive pipeline on the demo set, end to end, and a check of what it caught.
 
     python3 -m photocuration demo            # from the repo root; writes everything under out/ (git-ignored)
 
 Steps: ingest (SHA-256 dedupe) -> build the galleries -> quality (measure and tier) -> dedupe candidates and scores
 (the candidates stand in for a person's confirmation, and the pages say so) -> contact sheets for a model -> the
-upscale check (a stand-in resample) -> the static review pages. Then the check: demo/SOURCES.tsv marks every planted
-problem (exact copies, re-encoded copies, blurred copies, alternate views of one object), and the run reports how
-many the engine caught, and how many candidate groups joined two different objects (false groups). The engine never
-reads SOURCES.tsv's derivation columns to decide anything; only this check does.
+upscale check (real before/after pairs when the config names them, else a stand-in resample) -> the static review
+pages. Then the check: SOURCES.tsv names each old low-resolution or earlier-edited version and the original it came
+from, and the run reports how many of those the engine put in one group with their original, and how many times it
+proposed keeping the original and removing the old one. The engine never reads SOURCES.tsv's role or original columns
+to decide anything; only this check does.
 
-Provenance: new in this repo; it chains the steps lifted from private-client/photo-archive/tools and
-private-client/galleries/tools.
+Provenance: new in this repo; it chains the steps lifted from heather-reilly/photo-archive/tools and
+heather-reilly/galleries/tools.
 """
 from __future__ import annotations
 
@@ -33,17 +34,14 @@ def truth(cfg: Config) -> list[dict]:
 
 
 def check(cfg: Config) -> dict:
-    rows = truth(cfg)
+    """Old versions against their originals: grouped together, and the original proposed as the keeper."""
+    rows = [r for r in truth(cfg) if r.get("role") == "old-vs-original" and r.get("original")]
     if not rows:
         return {}
     db = sqlite3.connect(cfg.catalog)
-    sha_of = {Path(p).name: s for p, s in db.execute("SELECT path, sha FROM source")}
+    sha_of = {p: s for p, s in db.execute("SELECT path, sha FROM source")}
     db.close()
-    obj_of_sha = {}
-    for r in rows:
-        if r["file"] in sha_of:
-            obj_of_sha.setdefault(sha_of[r["file"]], r["object_url"])
-    group_of, groups, dupes = {}, [], {}
+    group_of, groups, action = {}, [], {}
     for g in cfg.galleries():
         proc = cfg.gallery_dir(g["name"]) / "process"
         cand = proc / "groups-candidates.tsv"
@@ -59,26 +57,35 @@ def check(cfg: Config) -> dict:
         if dp.exists():
             with open(dp, newline="") as f:
                 for d in csv.DictReader(f, delimiter="\t"):
-                    dupes[d["sha"]] = d["action"]
-    res: dict = {}
-    for kind in ("exact copy", "re-encoded copy", "blurred copy", "alternate view"):
-        planted = [r for r in rows if r["derivation"] == kind]
-        caught = []
-        for r in planted:
-            a, b = sha_of.get(r["file"]), sha_of.get(r["derived_from"])
-            if kind == "exact copy":
-                ok = a is not None and a == b
-            else:
-                ok = a is not None and a != b and group_of.get(a) is not None and group_of.get(a) == group_of.get(b)
-                if ok and kind == "blurred copy":
-                    ok = dupes.get(a) == "remove" and dupes.get(b) == "keep"  # and the sharp one is the keeper
-            caught.append(ok)
-        res[kind] = {"planted": len(planted), "caught": sum(caught),
-                     "missed": [r["file"] for r, ok in zip(planted, caught) if not ok]}
-    false_groups = [m for m in groups if len({obj_of_sha.get(s) for s in m}) > 1]
-    res["candidate groups"] = len(groups)
-    res["groups joining different objects"] = len(false_groups)
-    return res
+                    action[d["sha"]] = d["action"]
+    paired, kept, missed = 0, 0, []
+    for r in rows:
+        a, b = sha_of.get(r["file"]), sha_of.get(r["original"])
+        together = a is not None and b is not None and group_of.get(a) is not None and group_of.get(a) == group_of.get(b)
+        paired += together
+        ok = together and action.get(b) == "keep" and action.get(a) == "remove"
+        kept += ok
+        if not ok:
+            missed.append(Path(r["file"]).name)
+    return {"old versions": len(rows), "paired with their original": paired,
+            "original proposed as the keeper": kept, "missed": missed,
+            "candidate groups": len(groups),
+            "photos in a group": sum(len(m) for m in groups)}
+
+
+def stage_pairs(cfg: Config) -> bool:
+    """Real upscaler results, when the config names a folder of before/ and after/ pairs: staged as in/ and out/."""
+    pairs = cfg["upscale"].get("pairs")
+    if not pairs:
+        return False
+    src = cfg.path(pairs)
+    inp, out, _ = upscale_qc.dirs(cfg)
+    for sub, dest in (("before", inp), ("after", out)):
+        dest.mkdir(parents=True, exist_ok=True)
+        for p in sorted((src / sub).glob("*")):
+            if not p.name.startswith("."):
+                shutil.copyfile(p, dest / p.name)
+    return True
 
 
 def run(cfg: Config, fresh: bool = True) -> dict:
@@ -99,14 +106,14 @@ def run(cfg: Config, fresh: bool = True) -> dict:
         summary["dedupe"][g["name"]] = {"groups": len(multi), "propose_remove": sum(o["action"] == "remove" for o in out)}
     n_imgs, n_sheets = sheets.make(cfg)
     summary["sheets"] = {"images": n_imgs, "sheets": n_sheets}
-    summary["upscale_qc"] = upscale_qc.run(cfg, standin=True)
+    summary["upscale_qc"] = upscale_qc.run(cfg, standin=not stage_pairs(cfg))
     pages = review.render_all(cfg)
     summary["check"] = check(cfg)
     (ws / "report.json").write_text(json.dumps(summary, indent=1) + "\n")
-    print("\ncheck against demo/SOURCES.tsv (what was planted):")
+    print(f"\ncheck against {cfg.root.name}/SOURCES.tsv (old versions and their originals):")
     for k, v in summary["check"].items():
-        if isinstance(v, dict):
-            print(f"  {k:16} caught {v['caught']}/{v['planted']}" + (f"  missed: {', '.join(v['missed'])}" if v["missed"] else ""))
+        if k == "missed":
+            print(f"  {k}: {', '.join(v) if v else 'none'}")
         else:
             print(f"  {k}: {v}")
     print(f"\nreview pages: {', '.join(str(p.relative_to(ws)) for p in pages)} (open with a browser, or run the server:"

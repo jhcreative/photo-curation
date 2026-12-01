@@ -1,0 +1,4 @@
+id	decision	stop_reason	input_tokens	output_tokens
+000f2600a7d5	keep	end_turn	1322	12
+003302097741	keep	end_turn	1034	12
+004539a3130d	remove	end_turn	408	12

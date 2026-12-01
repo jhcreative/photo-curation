@@ -1,4 +1,4 @@
-// The hand crop and tone editor's page script. Provenance: private-client/galleries/tools/cropper.py (the editor's
+// The hand crop and tone editor's page script. Provenance: heather-reilly/galleries/tools/cropper.py (the editor's
 // inline script), moved to a file; the site-delete handler is gone (removal belongs to the review page).
 // S (the photo's state) is set by the page before this script loads.
 let W=S.W,H=S.H,rot=0;const src=document.createElement('canvas'),sx=src.getContext('2d');

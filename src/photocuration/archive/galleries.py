@@ -7,7 +7,7 @@ A gallery holds no copies: its manifest points at the library's originals and th
 A rebuild never brings back what a person removed (process/removed.tsv) and files a moved photo where it was moved to
 (process/moved.tsv).
 
-Provenance: the manifest and codes of private-client/galleries/tools/build_galleries.py and review.py, generalized: the
+Provenance: the manifest and codes of heather-reilly/galleries/tools/build_galleries.py and review.py, generalized: the
 galleries and their categories are config, not code.
 """
 from __future__ import annotations
@@ -70,7 +70,7 @@ def assign_codes(cfg: Config, db) -> dict[str, str]:
 
 
 def build(cfg: Config) -> dict[str, int]:
-    db = C.connect(cfg.catalog)
+    db = C.connect(cfg.catalog, cfg["tag_precedence"])
     codes = assign_codes(cfg, db)
     tags = C.effective(db)
     images = db.execute("SELECT sha, ext, width, height FROM image WHERE excluded IS NULL ORDER BY sha").fetchall()

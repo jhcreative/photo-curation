@@ -18,7 +18,7 @@ The server binds to 127.0.0.1, answers only a loopback Host for its own port (DN
 writes only inside the workspace, serves only the files the pages show, and accepts a write only as a same-origin JSON
 request (see Handler.do_POST).
 
-Provenance: private-client/galleries/tools/review.py, generalized: galleries, labels and moves are config; the
+Provenance: heather-reilly/galleries/tools/review.py, generalized: galleries, labels and moves are config; the
 "suggested gallery" import flow and the per-gallery file copies are gone; a removal no longer deletes files.
 """
 from __future__ import annotations

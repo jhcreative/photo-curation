@@ -16,7 +16,7 @@ nothing on its own.
 The demo has no upscaler, so it runs `upscale-qc --stand-in`: a plain 2x Lanczos resample as the "result", labelled
 as a stand-in on the page, to show the page working, not to judge anything.
 
-Provenance: private-client/galleries/tools/upscale_qc.py, generalized: the original drove ImageMagick and one vendor's
+Provenance: heather-reilly/galleries/tools/upscale_qc.py, generalized: the original drove ImageMagick and one vendor's
 file naming; this port uses Pillow, takes any upscaler's output named by code, and adds the staging step.
 """
 from __future__ import annotations

@@ -1,8 +1,8 @@
 """python3 -m photocuration <command> [options]
 
 Archive (the engine):
-  demo                       the whole pipeline on demo/, end to end, into out/ (git-ignored), with a check of what
-                             it caught against what demo/SOURCES.tsv says was planted
+  demo                       the whole pipeline on demo/heather/, end to end, into out/ (git-ignored), with a check of
+                             how many old versions it paired back to their originals (demo/heather/SOURCES.tsv)
   ingest                     copy the config's source folders into the library, one original per SHA-256
   build                      file the catalog into the config's galleries (manifest.tsv each)
   quality                    measure every photo and sort it into ready / upscale / look / cut
@@ -15,7 +15,7 @@ Other uses:
   commons "<plant>"          public-domain article images from Wikimedia Commons (photocuration.commons)
   eval ...                   the model-versus-person scores (photocuration.evals_cli)
 
-Every command takes --config FILE (TOML or JSON). Without it: ./photocuration.toml, else demo/photocuration.toml.
+Every command takes --config FILE (TOML or JSON). Without it: ./photocuration.toml, else demo/heather/photocuration.toml.
 """
 from __future__ import annotations
 

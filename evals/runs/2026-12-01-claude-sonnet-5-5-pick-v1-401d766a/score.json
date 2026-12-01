@@ -1,0 +1,74 @@
+{
+ "run": "2026-12-01-claude-sonnet-5-5-pick-v1-401d766a",
+ "model": "claude-sonnet-5-5",
+ "prompt": "pick-v1.md",
+ "prompt_sha256": "401d766a0f27763206bd2385e62031ace835d8a04c01c7d03eec3ae3413e166b",
+ "gold": "evals/jewelry/labels.tsv",
+ "gold_sha256": "d05571921527f90e44b93608128cb6bb91e66460c8dcabcb6819df138f2b0ac9",
+ "effort": "low",
+ "max_edge_px": 1024,
+ "n": 539,
+ "scored": 539,
+ "unscored": 0,
+ "complete": true,
+ "tp_keep_kept": 175,
+ "fp_keep_removed": 299,
+ "fn_remove_kept": 34,
+ "tn_remove_removed": 31,
+ "precision": 0.369,
+ "precision_ci95": [
+  0.327,
+  0.414
+ ],
+ "recall_removed": 0.094,
+ "recall_removed_ci95": [
+  0.067,
+  0.13
+ ],
+ "agreement": 0.382,
+ "agreement_ci95": [
+  0.342,
+  0.424
+ ],
+ "keep_rate": 0.879,
+ "derive": {
+  "n": 264,
+  "scored": 264,
+  "precision": 0.389,
+  "precision_ci95": [
+   0.329,
+   0.453
+  ],
+  "recall_removed": 0.101,
+  "agreement": 0.405
+ },
+ "holdout": {
+  "n": 275,
+  "scored": 275,
+  "precision": 0.35,
+  "precision_ci95": [
+   0.292,
+   0.412
+  ],
+  "recall_removed": 0.088,
+  "agreement": 0.36
+ },
+ "meets": {
+  "precision": false,
+  "recall_removed": false,
+  "agreement": false,
+  "complete": true
+ },
+ "all_met": false,
+ "refusals": 0,
+ "input_tokens": 536906,
+ "output_tokens": 6468,
+ "cost_usd": 1.1385,
+ "price_per_mtok_usd": [
+  2.0,
+  10.0
+ ],
+ "budget_usd_total": 50.0,
+ "spent_usd_all_runs": 1.1444,
+ "date": "2026-12-01T16:29:37+00:00"
+}

@@ -20,8 +20,8 @@ A person's overrides live in the config: `look` (codes the eye moved to look, th
 `keep_small` (codes, or "all", that stay in as upscale though they measure cut). Nothing is removed here: removals go
 through the review page, which logs every one.
 
-Provenance: private-client/galleries/tools/probe.py (the measures and the frame scale) and
-private-client/galleries/tools/quality.py (the tiers and the page), generalized: the original measured with ImageMagick;
+Provenance: heather-reilly/galleries/tools/probe.py (the measures and the frame scale) and
+heather-reilly/galleries/tools/quality.py (the tiers and the page), generalized: the original measured with ImageMagick;
 this port measures with Pillow alone (tests/test_archive.py checks it against ImageMagick when `magick` is installed),
 and the galleries, eye overrides and thresholds are config.
 """

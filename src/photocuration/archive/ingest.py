@@ -10,8 +10,8 @@ source it read and failing loudly if any changed. Then the machine tags are deri
 Library layout (inside the workspace, git-ignored):
     library/originals/<sha[:2]>/<sha><ext>     library/thumbs/<sha>.jpg     library/catalog.sqlite
 
-Provenance: private-client/photo-archive/tools/ingest.py (the copy, verify and catalog loop) and
-private-client/photo-archive/tools/tags.py (machine tags), generalized: sources are config folders instead of a drive
+Provenance: heather-reilly/photo-archive/tools/ingest.py (the copy, verify and catalog loop) and
+heather-reilly/photo-archive/tools/tags.py (machine tags), generalized: sources are config folders instead of a drive
 scan, categories come from the config's filename rules instead of a per-collection rules.py, and a reviewer's notes
 file can be attached.
 """
@@ -57,7 +57,7 @@ def ingest(cfg: Config, quiet: bool = False) -> dict:
     paths = candidates(cfg)
     if not paths:
         raise SystemExit("no candidate images: refusing to report an empty run as a pass")
-    db = C.connect(cfg.catalog)
+    db = C.connect(cfg.catalog, cfg["tag_precedence"])
     run = db.execute("INSERT INTO run (started, candidates) VALUES (?,?)", (int(time.time()), len(paths))).lastrowid
     known = new = dup = failed = 0
     seen: dict[Path, tuple[int, int]] = {}
@@ -120,18 +120,32 @@ def ingest(cfg: Config, quiet: bool = False) -> dict:
 
 
 def notes(cfg: Config) -> dict[str, str]:
+    return {k: v[0] for k, v in note_rows(cfg).items()}
+
+
+def note_rows(cfg: Config) -> dict[str, tuple[str, str]]:
+    """file name -> (note, category) from the notes file. The category column is optional; its value may be a
+    category's name or its code."""
     n = cfg["notes"]
     if not n:
         return {}
+    by_code = {c["code"]: c["name"] for c in cfg["categories"]}
+    names = {c["name"] for c in cfg["categories"]}
+    cc = n.get("category_column")
+    out = {}
     with open(cfg.path(n["file"]), newline="") as f:
-        return {Path(r[n.get("file_column", "file")]).name: r[n.get("note_column", "note")]
-                for r in csv.DictReader(f, delimiter="\t")}
+        for r in csv.DictReader(f, delimiter="\t"):
+            cat = (r.get(cc) or "").strip() if cc else ""
+            cat = cat if cat in names else by_code.get(cat, "")
+            out[Path(r[n.get("file_column", "file")]).name] = ((r.get(n.get("note_column", "note")) or ""), cat)
+    return out
 
 
 def tags(cfg: Config, db) -> int:
-    """(Re)derive machine tags: category from the file name, notes, EXIF year, earliest file year. Never touches
+    """(Re)derive machine tags: category from the file name (or a notes file's category column), notes, EXIF year,
+    earliest file year. Never touches
     'human' or 'claude' rows."""
-    note_of = notes(cfg)
+    note_of = note_rows(cfg)
     now, rows = int(time.time()), []
     for sha, taken in db.execute("SELECT sha, taken_at FROM image"):
         paths = [p for (p,) in db.execute("SELECT path FROM source WHERE sha=? ORDER BY length(path), path", (sha,))]
@@ -141,8 +155,14 @@ def tags(cfg: Config, db) -> int:
             cat = cfg.category_of(name)
             if cat:
                 merged.setdefault("category", (cat, "filename"))
-            if name in note_of and note_of[name]:
-                merged.setdefault("note", (note_of[name], "notes"))
+            note, ncat = note_of.get(name, ("", ""))
+            if note:
+                merged.setdefault("note", (note, "notes"))
+            if ncat:
+                merged.setdefault("notes_category", (ncat, "notes"))
+        if "notes_category" in merged:  # a notes file's category is a 'notes' tag; the precedence decides
+            ncat = merged.pop("notes_category")
+            rows.append((sha, "category", ncat[0], "notes", now))
         rows += [(sha, k, v, src, now) for k, (v, src) in merged.items()]
         if taken and taken[:4].isdigit():
             rows.append((sha, "year", taken[:4], "exif", now))

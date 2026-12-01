@@ -1,14 +1,14 @@
 """One config file replaces every hard-coded gallery name, path and category in the original tools.
 
-    python3 -m photocuration demo                          # reads demo/photocuration.toml
+    python3 -m photocuration demo                          # reads demo/heather/photocuration.toml
     python3 -m photocuration ingest --config my.toml       # any TOML (Python 3.11+) or JSON file
 
 Every path in the file is relative to the file's own folder, so a config travels with the photos it describes.
 Nothing here knows about any one client: the categories, the galleries, the thresholds and the notes file all come
 from the config, and the defaults below are the values the original tools used.
 
-Provenance: new in this repo; it replaces the module constants of private-client/photo-archive/tools/*.py and
-private-client/galleries/tools/*.py (GALLERIES, MOVES, SUGGEST, EYE, KEEP_SMALL, CROP_CATS and the like).
+Provenance: new in this repo; it replaces the module constants of heather-reilly/photo-archive/tools/*.py and
+heather-reilly/galleries/tools/*.py (GALLERIES, MOVES, SUGGEST, EYE, KEEP_SMALL, CROP_CATS and the like).
 """
 from __future__ import annotations
 
@@ -27,8 +27,11 @@ DEFAULTS: dict = {
     "workspace": "out",          # catalog, thumbs, sheets, galleries, reports: everything the engine writes
     "sources": [],               # folders to ingest (recursively); read-only, never written
     "extensions": [".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp", ".heic", ".gif", ".bmp"],
-    "notes": None,               # optional TSV of reviewer notes: {file, file_column, note_column}
-    "categories": [],            # [{name, code, match (regex on the file name), role: product|context}]
+    "notes": None,               # optional TSV of reviewer notes: {file, file_column, note_column, category_column}
+    # Which tag wins when two sources disagree, strongest first. The artist's file name outranks the model's note
+    # (on the archive this came from, Claude called platinum and white gold "silver"; the file names had it right).
+    "tag_precedence": ["human", "filename", "notes", "claude", "exif", "folder", "mtime"],
+    "categories": [],            # [{name, code, match (regex on the file name; optional), role: product|context}]
     "tag_fields": ["category", "note", "quality", "subject", "keep"],  # what a sheet's JSON may set
     "galleries": [],             # [{name, label, categories: [...], moves_to: [...]}]; empty = one "all" gallery
     "thumb": 512,
@@ -79,7 +82,7 @@ class Config(dict):
 
     def category_of(self, filename: str) -> str | None:
         for c in self["categories"]:
-            if re.search(c["match"], filename, re.I):
+            if c.get("match") and re.search(c["match"], filename, re.I):
                 return c["name"]
         return None
 
@@ -114,9 +117,11 @@ def load(path: str | Path) -> Config:
         for t in g.get("moves_to", []):
             if t not in names:
                 raise ValueError(f"gallery {g['name']!r} moves to {t!r}, which isn't a gallery")
+    from .archive.catalog import precedence
+    precedence(cfg["tag_precedence"])  # refuses an unknown or repeated source
     for c in cfg["categories"]:
-        if not {"name", "code", "match"} <= set(c):
-            raise ValueError(f"category {c}: needs name, code and match")
+        if not {"name", "code"} <= set(c):
+            raise ValueError(f"category {c}: needs a name and a code")
     return cfg
 
 
@@ -127,4 +132,4 @@ def find(explicit: str | None = None) -> Path:
     for name in ("photocuration.toml", "photocuration.json"):
         if Path(name).exists():
             return Path(name)
-    return Path(__file__).resolve().parents[2] / "demo" / "photocuration.toml"
+    return Path(__file__).resolve().parents[2] / "demo" / "heather" / "photocuration.toml"

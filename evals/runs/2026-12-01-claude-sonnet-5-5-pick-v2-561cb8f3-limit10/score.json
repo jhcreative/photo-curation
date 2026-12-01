@@ -1,0 +1,72 @@
+{
+ "run": "2026-12-01-claude-sonnet-5-5-pick-v2-561cb8f3-limit10",
+ "model": "claude-sonnet-5-5",
+ "prompt": "pick-v2.md",
+ "prompt_sha256": "561cb8f3a89a9baf3462a726494803aa160d3fc58153c9139ce78c3d0fdaf491",
+ "gold": "evals/jewelry/labels.tsv",
+ "gold_sha256": "71bfbcfb024e1952fd1ef324bb61be12437248175561056edf77c214fb2af28a",
+ "effort": "low",
+ "max_edge_px": 1024,
+ "n": 10,
+ "scored": 10,
+ "unscored": 0,
+ "complete": true,
+ "tp_keep_kept": 4,
+ "fp_keep_removed": 1,
+ "fn_remove_kept": 2,
+ "tn_remove_removed": 3,
+ "precision": 0.8,
+ "precision_ci95": [
+  0.376,
+  0.964
+ ],
+ "recall_removed": 0.75,
+ "recall_removed_ci95": [
+  0.301,
+  0.954
+ ],
+ "agreement": 0.7,
+ "agreement_ci95": [
+  0.397,
+  0.892
+ ],
+ "keep_rate": 0.5,
+ "derive": {
+  "n": 10,
+  "scored": 10,
+  "precision": 0.8,
+  "precision_ci95": [
+   0.376,
+   0.964
+  ],
+  "recall_removed": 0.75,
+  "agreement": 0.7
+ },
+ "holdout": {
+  "n": 0,
+  "scored": 0,
+  "precision": null,
+  "precision_ci95": null,
+  "recall_removed": null,
+  "agreement": null
+ },
+ "meets": {
+  "precision": true,
+  "recall_removed": true,
+  "agreement": true,
+  "complete": true
+ },
+ "all_met": true,
+ "refusals": 0,
+ "input_tokens": 14972,
+ "output_tokens": 120,
+ "cost_usd": 0.0311,
+ "price_per_mtok_usd": [
+  2.0,
+  10.0
+ ],
+ "budget_usd_total": 50.0,
+ "spent_usd_all_runs": 2.6989,
+ "images": "demo/heather/eval",
+ "date": "2026-12-01T17:01:52+00:00"
+}

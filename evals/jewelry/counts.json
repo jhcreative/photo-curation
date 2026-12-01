@@ -1,0 +1,143 @@
+{
+ "current_items": {
+  "bespoke": 51,
+  "promo-bangles": 77,
+  "recent": 0,
+  "rings": 142,
+  "trinkets": 267,
+  "wedding-engagement": 44
+ },
+ "dropped": {
+  "category H kept": 37,
+  "category H removed": 113,
+  "category S kept": 1,
+  "category S removed": 124,
+  "category W kept": 67,
+  "category W removed": 211,
+  "looked at, a hand or fingers in the frame: kept": 10,
+  "looked at, a hand or fingers in the frame: removed": 4,
+  "looked at, a person at work in the frame (an arm, a body, or a strip of video stills of people): kept": 5,
+  "looked at, a personal name, as the piece or handwritten beside it: removed": 2,
+  "looked at, a phone number in the frame: kept": 1,
+  "looked at, a private printed document in the frame: kept": 1,
+  "looked at, a private printed document in the frame: removed": 2,
+  "looked at, text naming private people (her family), with a portrait: removed": 1,
+  "looked at, the maker at the bench, her face in view: kept": 1,
+  "unreviewed trinkets kept": 267
+ },
+ "ever_built": 1359,
+ "ever_built_not_a_pick": [],
+ "ever_built_not_first_rep": {
+  "variant promoted after a removal": 1
+ },
+ "first_built_items": {
+  "bespoke": 288,
+  "promo-bangles": 250,
+  "recent": 78,
+  "rings": 202,
+  "trinkets": 267,
+  "wedding-engagement": 274
+ },
+ "first_built_variants_hidden": {
+  "bespoke": 15,
+  "promo-bangles": 172,
+  "recent": 0,
+  "rings": 2,
+  "trinkets": 29,
+  "wedding-engagement": 7
+ },
+ "first_rep_not_ever_built": 1,
+ "labelled": {
+  "bespoke kept": 29,
+  "bespoke removed": 151,
+  "promo-bangles kept": 44,
+  "promo-bangles removed": 36,
+  "recent removed": 5,
+  "rings kept": 98,
+  "rings removed": 97,
+  "wedding-engagement kept": 20,
+  "wedding-engagement removed": 32
+ },
+ "labelled_by_batch": {
+  "contact-sheet kept": 133,
+  "contact-sheet removed": 314,
+  "recent-import kept": 58,
+  "recent-import removed": 7
+ },
+ "labelled_by_category": {
+  "F kept": 155,
+  "F removed": 284,
+  "G removed": 7,
+  "M kept": 4,
+  "M removed": 16,
+  "P kept": 32,
+  "P removed": 14
+ },
+ "labelled_by_dedupe_flag": {
+  "keep kept": 34,
+  "keep removed": 4,
+  "none kept": 143,
+  "none removed": 291,
+  "remove kept": 14,
+  "remove removed": 26
+ },
+ "labelled_by_quality_tag": {
+  "good kept": 103,
+  "good removed": 286,
+  "hero kept": 20,
+  "hero removed": 25,
+  "none kept": 58,
+  "none removed": 7,
+  "weak kept": 10,
+  "weak removed": 3
+ },
+ "labelled_moved_by_reviewer": {
+  "kept": 51,
+  "removed": 46
+ },
+ "labelled_removed_by_day": {
+  "2026-11-14": 264,
+  "2026-11-15": 6,
+  "2026-11-22": 51
+ },
+ "labelled_total": 512,
+ "moves_logged": {
+  "bespoke -> promo-bangles": 7,
+  "recent -> bespoke": 13,
+  "recent -> promo-bangles": 13,
+  "recent -> rings": 38,
+  "recent -> wedding-engagement": 7,
+  "rings -> wedding-engagement": 3,
+  "wedding-engagement -> rings": 120
+ },
+ "picks_queued_for_bangles_never_built": 20,
+ "picks_rows": {
+  "bespoke": 333,
+  "promo-bangles": 422,
+  "recent": 78,
+  "rings": 246,
+  "trinkets": 291,
+  "wedding-engagement": 234
+ },
+ "picks_sha_in_two_rows": 0,
+ "picks_unique_sha": 1604,
+ "picks_unresolved": 0,
+ "removed_by_day": {
+  "bespoke 2026-11-14": 232,
+  "bespoke 2026-11-15": 2,
+  "bespoke 2026-11-22": 9,
+  "promo-bangles 2026-11-22": 193,
+  "recent 2026-11-15": 7,
+  "rings 2026-11-14": 206,
+  "rings 2026-11-22": 9,
+  "wedding-engagement 2026-11-14": 118,
+  "wedding-engagement 2026-11-22": 2
+ },
+ "removed_logged": {
+  "bespoke": 243,
+  "promo-bangles": 193,
+  "recent": 7,
+  "rings": 215,
+  "wedding-engagement": 120
+ }
+}

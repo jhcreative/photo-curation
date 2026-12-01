@@ -1,0 +1,47 @@
+# The demo's config: Heather Reilly's jewelry photographs (published with her consent, docs/consent/), written to out/
+# at the repo root (git-ignored). Every path is relative to this file's folder. Copy this file next to your own
+# photos and edit it; nothing in the engine knows about these galleries.
+#
+#   eval/             the 512 photos of the model-versus-person eval, each exactly as the model saw it (<= 1024 px)
+#   old-vs-original/  old low-resolution and earlier-edited versions, with the originals they came from
+#   upscale/          before and after pairs from an upscaler, each after approved by a person at 100%
+#
+# SOURCES.tsv says which is which. The engine reads only its `gallery` column (as the category); the demo's check
+# reads `role` and `original` afterwards, to count what the engine paired.
+
+name = "photo-curation demo: Heather Reilly's jewelry"
+workspace = "../../out"
+sources = ["eval", "old-vs-original"]
+
+# No reviewer notes ship with these photos (the descriptions stay private); the category comes from the gallery each
+# photo was judged in.
+notes = { file = "SOURCES.tsv", file_column = "file", note_column = "note", category_column = "gallery" }
+
+categories = [
+  { name = "rings",              code = "R" },
+  { name = "wedding-engagement", code = "E" },
+  { name = "bespoke",            code = "B" },
+  { name = "promo-bangles",      code = "BG" },
+  { name = "recent",             code = "N" },
+  { name = "trinkets",           code = "T" },
+]
+
+galleries = [
+  { name = "rings",              label = "Rings",                categories = ["rings"],              moves_to = ["wedding-engagement"] },
+  { name = "wedding-engagement", label = "Wedding & Engagement", categories = ["wedding-engagement"], moves_to = ["rings"] },
+  { name = "bespoke",            label = "Bespoke",              categories = ["bespoke"],            moves_to = ["promo-bangles"] },
+  { name = "promo-bangles",      label = "Bangles & Cuffs",      categories = ["promo-bangles"],      moves_to = ["bespoke"] },
+  { name = "recent",             label = "Recent work",          categories = ["recent"],             moves_to = ["rings"] },
+  { name = "trinkets",           label = "Trinkets",             categories = ["trinkets"],           moves_to = ["bespoke"] },
+]
+
+[quality]
+# A person's overrides go here, by code: `look` moves a photo that measures fine to the look tier (the eye saw
+# something the number missed); `keep_small` keeps a small photo in as upscale ("all" keeps every one).
+look = []
+keep_small = []
+
+[upscale]
+# Real upscaler results for the 100% check: upscale/before/<id>.jpg and upscale/after/<id>.jpg. Without this line
+# the demo stands a plain resample in for the upscaler.
+pairs = "upscale"

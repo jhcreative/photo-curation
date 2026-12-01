@@ -20,5 +20,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-The images in demo/images/ are not covered by this licence: each is CC0 from the
-Cleveland Museum of Art Open Access program, listed with its source in demo/SOURCES.tsv.
+Not covered by this licence:
+- demo/heather/: photographs of Heather Reilly's jewelry, used here with her permission
+  (docs/consent/2026-12-01-heather-reilly.md). They are not licensed for reuse.
+- demo/commons/: public domain or CC0 images from Wikimedia Commons, each listed with its
+  source, licence and credit in demo/commons/SOURCES.tsv.

@@ -23,7 +23,7 @@ Scoring, within a confirmed group: 1. the least upscaling the frame needs (anyth
 context shot (category role "context" in the config: worn, in hand). Everything else is proposed for removal; the
 review page's Duplicates view pre-selects it, and nothing is removed until a person saves.
 
-Provenance: private-client/galleries/tools/dedupe.py, generalized: the stop words, the category roles, the thresholds
+Provenance: heather-reilly/galleries/tools/dedupe.py, generalized: the stop words, the category roles, the thresholds
 and the catalog path are config; the jewelry category codes are gone.
 """
 from __future__ import annotations
@@ -81,7 +81,7 @@ def hue_sig(thumb) -> tuple[list[float], float]:
 
 def group(cfg: Config, R: list[dict]) -> list[list[dict]]:
     """Average-linkage groups over the three signals. Returns every group, singletons included."""
-    db = C.connect(cfg.catalog)
+    db = C.connect(cfg.catalog, cfg["tag_precedence"])
     dh = dict(db.execute("SELECT sha, dhash FROM image"))
     db.close()
     d = cfg["dedupe"]
