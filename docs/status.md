@@ -20,7 +20,7 @@ None.
 | # | Work | Owner | Done when |
 |---|---|---|---|
 | G1 | Public on GitHub, then pinned after the Tailor demo | John | The repo is public and pinned |
-| V2 | The screencast on YouTube; the README's still links there | John uploads, Henry relinks | The README links YouTube |
+| V2 | The screencast on YouTube; the README's still links there | Upload: another session's video batch; Henry relinks | The README links YouTube |
 
 ## Waiting on John
 
