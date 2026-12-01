@@ -3,6 +3,7 @@
     python3 -m pytest tests/        (or: python3 -m unittest discover tests)
 """
 import csv
+import http.client
 import io
 import json
 import random
@@ -253,6 +254,80 @@ class Review(unittest.TestCase):
                 self.assertEqual(code, want, path)
         finally:
             srv.shutdown()
+
+    def _serve(self):
+        from http.server import ThreadingHTTPServer
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), review.make_handler(self.cfg))
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        port = srv.server_address[1]
+
+        def call(method, path, host=None, body=None, headers=None):
+            c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+            h = dict(headers or {})
+            c.putrequest(method, path, skip_host=True)
+            c.putheader("Host", host if host is not None else f"127.0.0.1:{port}")
+            for k, v in h.items():
+                c.putheader(k, v)
+            if body is not None:
+                c.putheader("Content-Length", str(len(body)))
+            c.endheaders(body)
+            r = c.getresponse()
+            data = r.read()
+            c.close()
+            return r.status, data
+        return port, call
+
+    def test_server_refuses_a_rebinding_host(self):
+        # A page that re-points its own name at 127.0.0.1 sends that name in Host: GET and POST are both refused.
+        port, call = self._serve()
+        sha = galleries.read_manifest(self.cfg, "rings")[0]["sha"]
+        thumb = f"/library/thumbs/{sha}.jpg"
+        body = json.dumps({"gallery": "rings", "shas": [sha]}).encode()
+        for host in (f"rebind.example:{port}", "rebind.example", f"127.0.0.1:{port + 1}", f"localhost.evil:{port}", ""):
+            for path in (thumb, "/galleries/rings/", "/", "/crop/"):
+                self.assertEqual(call("GET", path, host)[0], 403, (host, path))
+            st, _ = call("POST", "/api/remove", host, body,
+                         {"Content-Type": "application/json", "Origin": f"http://{host}"})
+            self.assertEqual(st, 403, host)
+            st, _ = call("POST", "/api/remove", host, body, {"Content-Type": "application/json"})
+            self.assertEqual(st, 403, host)
+        self.assertIn(sha, {r["sha"] for r in galleries.read_manifest(self.cfg, "rings")})
+        for host in (f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}", f"LOCALHOST:{port}"):
+            self.assertEqual(call("GET", thumb, host)[0], 200, host)
+        self.assertEqual(call("HEAD", "/library/catalog.sqlite")[0], 405)
+
+    def test_server_never_lists_a_directory(self):
+        _, call = self._serve()
+        for path in ("/library/thumbs/", "/library/originals/", "/crop/out/", "/sheets/", "/upscale/"):
+            st, data = call("GET", path)
+            self.assertEqual(st, 404, path)
+            self.assertNotIn(b".jpg", data, path)
+
+    def test_crop_img_width_is_clamped_and_checked(self):
+        _, call = self._serve()
+        code = galleries.read_manifest(self.cfg, "rings")[0]["code"]
+        st, data = call("GET", f"/crop-img/{code}.jpg?w=99999")
+        self.assertEqual(st, 200)
+        self.assertLessEqual(max(Image.open(io.BytesIO(data)).size), review.MAX_W)
+        self.assertNotIn(99999, {k[1] for k in cropper._thumbs})
+        self.assertEqual(call("GET", f"/crop-img/{code}.jpg?w=0")[0], 200)  # clamped to 1
+        self.assertEqual(review.crop_width("w=0"), 1)
+        self.assertEqual(review.crop_width("w=99999"), review.MAX_W)
+        self.assertEqual(review.crop_width("v=1"), None)
+        for bad in ("abc", "-5", "1.5", "", "%C2%B2", "9" * 5000):
+            self.assertEqual(call("GET", f"/crop-img/{code}.jpg?w={bad}")[0], 400, bad[:12])
+        self.assertEqual(call("GET", f"/crop-img/{code}.jpg?w=300")[0], 200)
+
+    def test_crop_cache_stays_bounded(self):
+        code = galleries.read_manifest(self.cfg, "rings")[0]["code"]
+        self.assertIsInstance(cropper._thumbs, review._LRU)
+        for w in range(1, review.CROP_CACHE + 20):
+            cropper.image_bytes(self.cfg, code, w)
+        self.assertEqual(len(cropper._thumbs), review.CROP_CACHE)
+        widths = {k[1] for k in cropper._thumbs}
+        self.assertNotIn(1, widths, "the oldest entry is evicted first")
+        self.assertIn(review.CROP_CACHE + 19, widths)
 
     def test_crop_is_non_destructive(self):
         r = galleries.read_manifest(self.cfg, "rings")[0]

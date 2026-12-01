@@ -14,8 +14,9 @@ What a removal does, so nothing disappears silently:
 What a move does: appends to <from>/process/moved.tsv (sha, from, to, note, moved_at) so a rebuild files the photo in
 its new gallery; moves the manifest row; re-renders both pages.
 
-The server binds to 127.0.0.1, writes only inside the workspace, serves only the files the pages show, and accepts a
-write only as a same-origin JSON request (see Handler.do_POST).
+The server binds to 127.0.0.1, answers only a loopback Host for its own port (DNS rebinding), never lists a folder,
+writes only inside the workspace, serves only the files the pages show, and accepts a write only as a same-origin JSON
+request (see Handler.do_POST).
 
 Provenance: private-client/galleries/tools/review.py, generalized: galleries, labels and moves are config; the
 "suggested gallery" import flow and the per-gallery file copies are gone; a removal no longer deletes files.
@@ -29,6 +30,7 @@ import re
 import time
 import urllib.parse
 import webbrowser
+from collections import OrderedDict
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -42,6 +44,44 @@ MAX_BODY = 1 << 20
 # and upscale results. Never the catalog (it records source paths) or anything outside the workspace.
 STATIC_OK = re.compile(r"^/(library/(thumbs|originals)/|galleries/[a-z0-9-]+/(index\.html$|process/group-sheets/)|"
                        r"sheets/|crop/out/|upscale/|[a-z0-9-]+\.html$)")
+# /crop-img/<code>.jpg?w= : the sheet asks for 300; anything wider than this is a full-size image anyway. Without a
+# clamp, every distinct w was a fresh resize and a fresh cache entry (memory grows per request).
+MAX_W = 4096
+CROP_CACHE = 64
+
+
+class _LRU(OrderedDict):
+    """A small, fixed-size cache: the least recently used entry goes first. Defends against a client that asks for
+    many distinct images or widths and grows the server's memory without bound."""
+
+    def __init__(self, size: int):
+        super().__init__()
+        self.size = size
+
+    def __getitem__(self, key):
+        self.move_to_end(key)
+        return super().__getitem__(key)
+
+    def __setitem__(self, key, value):
+        super().__setitem__(key, value)
+        self.move_to_end(key)
+        while len(self) > self.size:
+            self.popitem(last=False)
+
+
+# The cropper caches each rendered (path, width, mtime) in a module dict; the server swaps in the bounded one.
+cropper._thumbs = _LRU(CROP_CACHE)
+
+
+def crop_width(query: str) -> int | None:
+    """The ?w= of a /crop-img request: None when absent, an int clamped to 1..MAX_W, ValueError when not an integer."""
+    q = urllib.parse.parse_qs(query, keep_blank_values=True)
+    if "w" not in q:
+        return None
+    v = q["w"][0]
+    if not re.fullmatch(r"[0-9]{1,9}", v):  # ASCII digits only; 9 digits keeps int() cheap
+        raise ValueError("w must be an integer")
+    return min(max(int(v), 1), MAX_W)
 
 
 def label(cfg: Config, g: str) -> str:
@@ -236,9 +276,6 @@ def render_all(cfg: Config) -> list[Path]:
 
 
 def make_handler(cfg: Config):
-    host, port = cfg["review"]["host"], cfg["review"]["port"]
-    origins = {f"http://{host}:{port}", f"http://localhost:{port}"}
-
     class Handler(SimpleHTTPRequestHandler):
         def __init__(self, *a, **kw):
             super().__init__(*a, directory=str(cfg.workspace), **kw)
@@ -247,7 +284,31 @@ def make_handler(cfg: Config):
             if self.command == "POST":
                 super().log_message(fmt, *args)
 
+        def _local(self) -> bool:
+            """DNS rebinding: a page on evil.example can re-point its own name at 127.0.0.1, and the browser then treats
+            this server as same-origin with that page and lets it read every response (photos, originals included).
+            The browser still sends the page's name in Host, so only a loopback name for this server's own port
+            passes. The port is the one actually bound, so the check holds on any port."""
+            port = self.server.server_address[1]
+            ok = {f"127.0.0.1:{port}", f"localhost:{port}", f"[::1]:{port}"}
+            return self.headers.get("Host", "").strip().lower() in ok
+
+        def _origins(self) -> set[str]:
+            port = self.server.server_address[1]
+            return {f"http://127.0.0.1:{port}", f"http://localhost:{port}", f"http://[::1]:{port}"}
+
+        def list_directory(self, path):
+            # Never list a folder: a listing names every photo in the library, which the pages never need.
+            self._send(404, "not found", "text/plain")
+            return None
+
+        def do_HEAD(self):
+            # The base class answers HEAD straight from the file system, past do_GET's Host check and allow-list.
+            self._send(405, "method not allowed", "text/plain")
+
         def do_GET(self):
+            if not self._local():
+                return self._send(403, "this server answers to 127.0.0.1, localhost or [::1] only", "text/plain")
             path = urllib.parse.unquote(self.path.split("?")[0])
             names = [x["name"] for x in cfg.galleries()]
             if path in ("/crop", "/crop/"):
@@ -258,7 +319,10 @@ def make_handler(cfg: Config):
             m = re.fullmatch(r"/crop-img/([A-Za-z0-9-]+)\.jpg", path)
             if m and m.group(1) in dict(cropper.photos(cfg)):
                 q = urllib.parse.parse_qs(self.path.partition("?")[2])
-                w = int(q["w"][0]) if "w" in q and q["w"][0].isdigit() else None
+                try:
+                    w = crop_width(self.path.partition("?")[2])
+                except ValueError as e:
+                    return self._send(400, str(e), "text/plain")
                 return self._send(200, cropper.image_bytes(cfg, m.group(1), w, orig="orig" in q), "image/jpeg")
             if path == "/":
                 links = "".join(f'<li><a href="/galleries/{g}/">{html.escape(label(cfg, g))}</a> '
@@ -282,10 +346,12 @@ def make_handler(cfg: Config):
         def do_POST(self):
             # A page on any other site can make the browser POST to localhost. Requiring a JSON content type forces a
             # CORS preflight this server never answers, and a present Origin must be this server: together they keep
-            # a drive-by page from removing photos.
+            # a drive-by page from removing photos. A rebinding page is same-origin by name, so Host is checked first.
+            if not self._local():
+                return self._send(403, "this server answers to 127.0.0.1, localhost or [::1] only", "text/plain")
             if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
                 return self._send(415, "JSON only", "text/plain")
-            if self.headers.get("Origin") and self.headers["Origin"] not in origins:
+            if self.headers.get("Origin") and self.headers["Origin"] not in self._origins():
                 return self._send(403, "cross-origin write refused", "text/plain")
             n = int(self.headers.get("Content-Length") or 0)
             if n <= 0 or n > MAX_BODY:
