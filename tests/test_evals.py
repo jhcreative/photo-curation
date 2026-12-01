@@ -98,6 +98,8 @@ def test_eval_score_needs_no_key_and_reproduces_the_shipped_table(monkeypatch, c
         "pick-v2.md": (504, 114, 62, 74, 254, 0.648, 0.804, 0.730, True),
     }
     assert all(r["prompt_ok"] for r in rows.values())
+    # The bar on the held-out half alone, where the v2 rubric was not counted from.
+    assert {k: r["holdout_met"] for k, r in rows.items()} == {"as run": False, "pick-v1.md": False, "pick-v2.md": True}
     assert evals_cli.cli(["score"]) == 0
     assert "pick-v2.md (claude-sonnet-5-5)" in capsys.readouterr().out
 

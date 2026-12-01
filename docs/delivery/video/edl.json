@@ -1,0 +1,157 @@
+{
+  "title": "Photo Curation",
+  "output": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "codec": "h264 High, yuv420p, bt709, faststart",
+    "audio": "silent AAC (no music, no voice)"
+  },
+  "music": null,
+  "take": {
+    "recorded": "2026-12-01T18:21:16.098Z",
+    "base": "http://127.0.0.1:8784",
+    "dsf": 1.5,
+    "view": {
+      "width": 1280,
+      "height": 636
+    }
+  },
+  "source": {
+    "file": "take.webm",
+    "in_s": 2.188,
+    "out_s": 140.328,
+    "flash_s": [
+      1.44,
+      141.04
+    ],
+    "drift_ms": -3,
+    "duration_s": 143
+  },
+  "layout": {
+    "recording": {
+      "x": 0,
+      "y": 0,
+      "w": 1920,
+      "h": 954
+    },
+    "caption_band": {
+      "y": 954,
+      "h": 126
+    }
+  },
+  "examples": {
+    "dupes": "rings: old-vs-original/695975b54028-old.jpg (an old copy with a colour cast) and its original, 59fa4870f7e0-original.jpg, proposed as the keeper (found by hash)",
+    "removal": "rings, demo/heather/eval/10546ffe9c67.jpg: label removed in evals/jewelry/labels.tsv",
+    "upscale": "bef5bf2706b1: 820 x 804 to 1640 x 1608; the result is cleaner and adds nothing (1892a95767e1 was set aside: its result shows engraving the original doesn't)",
+    "crop": "rings, demo/heather/eval/17da7ad08831.jpg (found by hash; gallery codes shift when the set changes)"
+  },
+  "cards": {
+    "open": {
+      "seconds": 6,
+      "title": "Photo Curation",
+      "lines": [
+        "One engine for curating photos with a model and a person.",
+        "Shown on Heather Reilly's jewelry archive, published with her consent."
+      ],
+      "link": "github.com/jhcreative/photo-curation"
+    },
+    "close": {
+      "seconds": 6,
+      "title": "Photo Curation",
+      "lines": [
+        "The machine sorts and measures. A person decides, and every decision is logged."
+      ],
+      "link": "github.com/jhcreative/photo-curation"
+    }
+  },
+  "main": {
+    "duration_s": 138.14
+  },
+  "segments": [
+    {
+      "beat": "archive",
+      "start": 0,
+      "end": 8.345,
+      "caption": "A messy archive: old low resolution copies and bad edits beside their originals."
+    },
+    {
+      "beat": "demo",
+      "start": 8.345,
+      "end": 27.126,
+      "caption": "One command ingests, dedupes, measures and files all 556 photos."
+    },
+    {
+      "beat": "paired",
+      "start": 27.126,
+      "end": 31.932,
+      "caption": "30 of 31 old copies find their original, and the original is kept every time."
+    },
+    {
+      "beat": "missed",
+      "start": 31.932,
+      "end": 35.746,
+      "caption": "One old copy slips through, and the check names it."
+    },
+    {
+      "beat": "dupes",
+      "start": 35.746,
+      "end": 44.444,
+      "caption": "Here an old copy with a colour cast is paired back to its original, kept in green."
+    },
+    {
+      "beat": "quality",
+      "start": 44.444,
+      "end": 55.395,
+      "caption": "Quality tiers sort every photo: ready, upscale, look or cut."
+    },
+    {
+      "beat": "sheet",
+      "start": 55.395,
+      "end": 65.353,
+      "caption": "A contact sheet: the archive the way the model reads it."
+    },
+    {
+      "beat": "picks",
+      "start": 65.353,
+      "end": 74.397,
+      "caption": "Every photo on this page was one of Claude's picks. John removed 316 of 504."
+    },
+    {
+      "beat": "remove",
+      "start": 74.397,
+      "end": 80.818,
+      "caption": "A person removes a pick, and the page saves the removal."
+    },
+    {
+      "beat": "log",
+      "start": 80.818,
+      "end": 91.717,
+      "caption": "The removal is logged in removed.tsv. John removed this photo too."
+    },
+    {
+      "beat": "upscale",
+      "start": 91.717,
+      "end": 103.521,
+      "caption": "An upscaler's result beside the original, checked by a person at 100%."
+    },
+    {
+      "beat": "crop",
+      "start": 103.521,
+      "end": 125.081,
+      "caption": "A person crops by hand, because the machine's crops looked worse."
+    },
+    {
+      "beat": "score",
+      "start": 125.081,
+      "end": 133.335,
+      "caption": "Scored against John's removals, precision rises from 0.373 as run to 0.648."
+    },
+    {
+      "beat": "caught",
+      "start": 133.335,
+      "end": 138.14,
+      "caption": "The better prompt catches 254 of John's 316 removals and meets the bar in code."
+    }
+  ]
+}

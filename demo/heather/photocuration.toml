@@ -2,7 +2,7 @@
 # at the repo root (git-ignored). Every path is relative to this file's folder. Copy this file next to your own
 # photos and edit it; nothing in the engine knows about these galleries.
 #
-#   eval/             the 512 photos of the model-versus-person eval, each exactly as the model saw it (<= 1024 px)
+#   eval/             the 504 photos of the model-versus-person eval, each exactly as the model saw it (<= 1024 px)
 #   old-vs-original/  old low-resolution and earlier-edited versions, with the originals they came from
 #   upscale/          before and after pairs from an upscaler, each after approved by a person at 100%
 #

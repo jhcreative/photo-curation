@@ -75,7 +75,7 @@ def table(rows: list[dict]) -> str:
                     f"{r['tn_remove_removed']} of {removed}, {f3(r['recall_removed'])}",
                     f3(r["agreement"]), str(r["tp_keep_kept"] + r["fp_keep_removed"]),
                     f"{f3(h['precision'])} / {f3(h['agreement'])}",
-                    "met" if r["all_met"] else "not met"])
+                    ("met" if r["all_met"] else "not met") + ("; held-out " + ("met" if r.get("holdout_met") else "not met"))])
     w = [max(len(row[i]) for row in out) for i in range(len(head))]
     lines = ["  ".join(c.ljust(w[i]) for i, c in enumerate(row)).rstrip() for row in out]
     lines.insert(1, "  ".join("-" * x for x in w))

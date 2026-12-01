@@ -8,7 +8,10 @@ for an article.
 Built by **John Hiemstra** (design, architecture and every call a person made in these stories), working with a team
 of AI agents whose decisions and reviews are on the record in `docs/`.
 
-<!-- V1: screencast still + link -->
+[![Photo Curation, the demo's opening card](docs/delivery/video/stills/still-0003-open-card.png)](docs/delivery/video/photo-curation-demo.mp4)
+
+**[Watch the demo](docs/delivery/video/photo-curation-demo.mp4)**, two and a half minutes, silent and captioned: the
+archive deduped, tiered and read by the model, then a person's removal, crop and the score against John's removals.
 
 ## Who it serves
 
@@ -33,7 +36,8 @@ of AI agents whose decisions and reviews are on the record in `docs/`.
 
 ```bash
 git clone https://github.com/jhcreative/photo-curation && cd photo-curation
-python3 -m pip install Pillow
+python3 -m venv .venv && source .venv/bin/activate
+pip install -e .
 python3 -m photocuration demo
 ```
 
@@ -54,18 +58,21 @@ python3 -m photocuration eval score
 
 That re-scores every recorded run against the person's 504 labels, with no API key, and prints the table chapter 1
 reports. Claude's picks as they ran kept a precision of 0.373; a prompt with a rubric written from the removals reached
-0.648. Each run's model ID and prompt SHA-256 are in `evals/runs/scores.jsonl`. To rerun the picks on the published
+0.648, and 0.622 on the half of the photographs its rubric was not written from: at the bar, not over it. Each run's
+model ID and prompt SHA-256 are in `evals/runs/scores.jsonl`, recorded on 539 labels before the last 35 photographs
+came out; `eval score` re-scores the same predictions on the 504 that ship (`evals/jewelry/baseline.md` has both). To rerun the picks on the published
 photographs, or try a better prompt against the same labels, set a key (ten photographs cost about three US cents):
 
 ```bash
-python3 -m pip install anthropic
+pip install -e '.[eval]'
 ANTHROPIC_API_KEY=... python3 -m photocuration eval run --prompt evals/prompts/pick-v2.md --limit 10
 ```
 
 ### Run it on your own folder
 
-Copy `demo/heather/photocuration.toml` next to your photos and edit the sources, categories and galleries. Nothing in
-the engine knows about jewelry. Then:
+With the package installed (`pip install -e .` above), copy `demo/heather/photocuration.toml` next to your photos,
+set `workspace = "out"`, and edit the sources, categories and galleries. Nothing in the engine knows about jewelry.
+Then, from that folder:
 
 ```bash
 python3 -m photocuration ingest                # one original per SHA-256, into the workspace's library

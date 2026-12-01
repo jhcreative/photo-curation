@@ -1,0 +1,16 @@
+band-01-archive.png: 13 words
+band-02-demo.png: 10 words
+band-03-paired.png: 15 words
+band-04-missed.png: 10 words
+band-05-dupes.png: 17 words
+band-06-quality.png: 10 words
+band-07-sheet.png: 11 words
+band-08-picks.png: 15 words
+band-09-remove.png: 11 words
+band-10-log.png: 11 words
+band-11-upscale.png: 12 words
+band-12-crop.png: 11 words
+band-13-score.png: 12 words
+band-14-caught.png: 15 words
+card-open.png: 2 words, 11 words, 10 words, 1 words
+card-close.png: 2 words, 13 words, 1 words
