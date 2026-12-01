@@ -7,6 +7,7 @@ name = "photocuration"
 version = "0.1.0"
 description = "Curating photos with a model and a person: SHA-256 archive, near-repeat groups, sharpness tiers, contact sheets, a review page that logs every removal."
 requires-python = ">=3.11"
+license = { text = "MIT" }
 # The one dependency: Pillow reads, measures and writes every image. Everything else is the standard library.
 dependencies = ["Pillow>=10.3"]
 
