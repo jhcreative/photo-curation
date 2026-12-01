@@ -19,8 +19,8 @@ None.
 
 | # | Work | Owner | Done when |
 |---|---|---|---|
-| V1 | The screencast on Heather's set | Henry | Linked from the README with a still |
-| G1 | Gates: privacy rescan, words and form, cold review | Orly, Lisa and Jony, Cesar | Each passes |
+| G1 | Public on GitHub, then pinned after the Tailor demo | John | The repo is public and pinned |
+| V2 | The screencast on YouTube; the README's still links there | John uploads, Henry relinks | The README links YouTube |
 
 ## Waiting on John
 
