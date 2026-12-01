@@ -2,3 +2,5 @@
 # under 25 MB; above that, add it here and keep it beside the repo.
 frames/
 *.webm
+# The upload record holds video ids for this disk only
+youtube/youtube-uploads.*.json
