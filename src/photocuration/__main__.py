@@ -9,7 +9,8 @@ Archive (the engine):
   dedupe candidates|score    near-repeat groups and group sheets; then keepers for the confirmed groups
   sheets make|apply FILE     contact sheets for a model to tag; record what it said
   review [--render] [--no-open]   the localhost review page; removals logged to removed.tsv
-  crop [--no-open]           the hand crop and tone editor (the review server, opened at /crop/)
+  edit [--no-open]           the hand crop and tone editor, http://127.0.0.1:8771/crop/ (the review server);
+                             non-destructive: results to <workspace>/crop/out/, originals untouched; `crop` is the same
   upscale-qc [stage] [--stand-in] the 100% check of an upscaler's results
 Other uses:
   commons "<plant>"          public-domain article images from Wikimedia Commons (photocuration.commons)
@@ -93,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(p)
         else:
             review.serve(cfg, open_browser=not _pop(rest, "--no-open"))
-    elif cmd == "crop":
+    elif cmd in ("edit", "crop"):
         review.serve(cfg, open_browser=not _pop(rest, "--no-open"), start="/crop/")
     elif cmd == "upscale-qc":
         if rest and rest[0] == "stage":

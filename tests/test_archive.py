@@ -344,6 +344,67 @@ class Review(unittest.TestCase):
         cropper.save(self.cfg, {"slug": r["code"], "reset": True})
         self.assertFalse(cropper.result_path(self.cfg, r["code"]).exists())
 
+    @staticmethod
+    def _diff(a: Image.Image, b: Image.Image) -> float:
+        """Mean absolute difference per channel, 0-255."""
+        from PIL import ImageChops, ImageStat
+        return sum(ImageStat.Stat(ImageChops.difference(a.convert("RGB"), b.convert("RGB"))).mean) / 3
+
+    def test_crop_saves_the_previewed_table_from_the_original(self):
+        # The page computes a 256-step tone table and previews it; the server must apply that table, not its own
+        # reading of the slider settings, and always to the untouched original. An inverting table makes any other
+        # path (no table, the settings recomputed, a second edit stacked on the first result) miss by a wide margin.
+        r = galleries.read_manifest(self.cfg, "rings")[1]
+        orig = self.cfg.workspace / r["file"]
+        before = C.sha256(orig)
+        box = [100, 50, 700, 550]
+        invert = [255 - v for v in range(256)]
+        # tone says "no change" while the table inverts: the saved image must follow the table the page showed
+        cropper.save(self.cfg, {"slug": r["code"], "box": box, "lut": invert, "tone": {"br": 0, "ct": 0}})
+        saved = Image.open(cropper.result_path(self.cfg, r["code"]))
+        cut = Image.open(orig).convert("RGB").crop(box)
+        self.assertLess(self._diff(saved, cut.point(invert * 3)), 3, "saved differs from the previewed table")
+        self.assertGreater(self._diff(saved, cut), 60, "the table was not applied")
+        self.assertEqual(cropper.edits(self.cfg)[r["code"]]["lut"], invert)
+        # a second edit starts again from the original: an identity table gives the plain crop back, not an inversion
+        # of the first result
+        cropper.save(self.cfg, {"slug": r["code"], "box": box, "lut": list(range(256))})
+        self.assertLess(self._diff(Image.open(cropper.result_path(self.cfg, r["code"])), cut), 3, "edits compounded")
+        self.assertEqual(C.sha256(orig), before, "the original was written")
+        cropper.save(self.cfg, {"slug": r["code"], "reset": True})
+        self.assertNotIn(r["code"], cropper.edits(self.cfg))
+        self.assertEqual(C.sha256(orig), before)
+
+    def test_crop_refuses_a_path_in_the_code(self):
+        # The code becomes a filename under crop/out/: anything but a known gallery code is refused before any write.
+        good = galleries.read_manifest(self.cfg, "rings")[0]["code"]
+        before = sorted(p for p in self.cfg.workspace.rglob("*") if p.is_file())
+        for bad in ("../../escape", "..", "a/b", "R\\..\\x", "/etc/passwd", "", None, 7, f"{good}/..", "NOPE-1"):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                cropper.save(self.cfg, {"slug": bad, "box": [0, 0, 400, 400]})
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                cropper.save(self.cfg, {"slug": bad, "reset": True})
+        self.assertEqual(sorted(p for p in self.cfg.workspace.rglob("*") if p.is_file()), before)
+        self.assertFalse((self.cfg.workspace.parent / "escape.jpg").exists())
+        _, call = self._serve()
+        body = json.dumps({"slug": "../../escape", "box": [0, 0, 400, 400]}).encode()
+        self.assertEqual(call("POST", "/api/crop", body=body, headers={"Content-Type": "application/json"})[0], 400)
+        for path in ("/crop/..%2F..%2Fescape", "/crop-img/..%2Fx.jpg", "/crop/NOPE-1"):
+            self.assertEqual(call("GET", path)[0], 404, path)
+
+    def test_edit_is_a_command(self):
+        # `edit` and `crop` both open the editor on the review server at /crop/
+        import photocuration.__main__ as M
+        seen = []
+        orig = review.serve
+        review.serve = lambda cfg, open_browser=True, start="/": seen.append((open_browser, start))
+        try:
+            for cmd in ("edit", "crop"):
+                self.assertEqual(M.main([cmd, "--no-open", "--config", str(self.tmp / "pc.toml")]), 0)
+        finally:
+            review.serve = orig
+        self.assertEqual(seen, [(False, "/crop/"), (False, "/crop/")])
+
 
 class Config(unittest.TestCase):
     def test_bad_gallery_names_and_moves_refused(self):

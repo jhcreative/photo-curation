@@ -1,17 +1,31 @@
-"""The hand crop and tone editor, served by the review server (python3 -m photocuration crop).
+"""The hand crop and tone editor, served by the review server (python3 -m photocuration edit; `crop` is the same).
 
     http://127.0.0.1:8771/crop/          every gallery photo on one contact sheet; an edited photo is marked
     http://127.0.0.1:8771/crop/<code>    the editor: a crop frame to drag and resize, aspect presets, quarter turns,
                                          brightness, contrast and a curves editor, with the result on black
 
-Why by hand: machine framing misreads a white piece on a white ground and counts the holding fingers as the piece.
-The last 20% is a person's eye.
+Why by hand: three passes of machine framing misread a white ring on white and counted the holding fingers as the
+piece. The last 20% is a person's eye.
 
 Non-destructive. An edit is stored as parameters in <workspace>/crop/edits.json (the crop box in the original's pixels,
 the turn, the slider and curve settings, and the 256-step tone table the page computed from them) and is always
 applied to the untouched library original, which is never written (originals are named by their SHA-256). The result
 goes to <workspace>/crop/out/<code>.jpg. The server applies the page's own table, so what is saved is exactly what was
 previewed. "Reset" deletes the result and the edit. No resize: a crop, a turn and a tone table only.
+
+Security model, and what each rule defends against:
+  - Bind address. The server binds to this machine only (127.0.0.1 by default; review.serve refuses any review.host
+    but 127.0.0.1, localhost or ::1) and answers only a loopback Host header for its own port, so neither the network
+    nor a DNS-rebinding page can reach the editor.
+  - Writes. A save is accepted only as a same-origin JSON POST (review.Handler.do_POST): a page on another site cannot
+    make the browser save or reset an edit.
+  - Path traversal on the code (the slug). A code reaches the disk only after it matches CODE (letters, digits and
+    hyphens, so no "/", "\\" or "..") and names a photo in a gallery manifest; a code such as "../../x" is refused
+    before any path is built. The server's routes apply the same pattern.
+  - Write scope. The editor writes two things, both inside <workspace>/crop/: edits.json and out/<code>.jpg. Every
+    write path is resolved and checked to sit under that folder, and the library originals are opened read-only.
+  - Input. The crop box is clamped to the image, the turn must be a quarter, and the tone table must be 256 integers
+    0-255, so a bad request fails with a reason and writes nothing.
 
 Provenance: heather-reilly/galleries/tools/cropper.py, generalized: photos come from the config's galleries by code
 instead of a site's cover list; results go to the workspace instead of a site's media folder; the site-delete flow
@@ -22,6 +36,7 @@ from __future__ import annotations
 import html
 import io
 import json
+import re
 import time
 from pathlib import Path
 
@@ -31,6 +46,7 @@ from ..config import Config
 from .galleries import read_manifest
 
 STATIC = Path(__file__).resolve().parent / "static"
+CODE = re.compile(r"[A-Za-z0-9-]+")
 _thumbs: dict = {}
 
 
@@ -40,6 +56,28 @@ def photos(cfg: Config) -> list[tuple[str, Path]]:
     for g in cfg.galleries():
         out += [(r["code"], cfg.workspace / r["file"]) for r in read_manifest(cfg, g["name"])]
     return out
+
+
+def crop_dir(cfg: Config) -> Path:
+    return (cfg.workspace / "crop").resolve()
+
+
+def _inside(cfg: Config, p: Path) -> Path:
+    """The write scope: every path the editor writes resolves under <workspace>/crop/, or nothing is written."""
+    r = p.resolve()
+    if not r.is_relative_to(crop_dir(cfg)):
+        raise ValueError("refused: a write outside the workspace's crop folder")
+    return r
+
+
+def _code(cfg: Config, code) -> Path:
+    """A photo's library original, by code. The code must match CODE and name a gallery photo (path traversal)."""
+    if not isinstance(code, str) or not CODE.fullmatch(code):
+        raise ValueError("a photo code is letters, digits and hyphens only")
+    known = dict(photos(cfg))
+    if code not in known:
+        raise ValueError("unknown photo")
+    return known[code]
 
 
 def edits_path(cfg: Config) -> Path:
@@ -52,12 +90,14 @@ def edits(cfg: Config) -> dict:
 
 
 def result_path(cfg: Config, code: str) -> Path:
+    if not CODE.fullmatch(code):
+        raise ValueError("a photo code is letters, digits and hyphens only")
     return cfg.workspace / "crop" / "out" / f"{code}.jpg"
 
 
 def image_bytes(cfg: Config, code: str, width: int | None = None, orig: bool = False) -> bytes:
     """The original (for the editor), or the current result if there is one (for the sheet's tiles)."""
-    src = dict(photos(cfg))[code]
+    src = _code(cfg, code)
     res = result_path(cfg, code)
     if not orig and res.exists():
         src = res
@@ -73,18 +113,16 @@ def image_bytes(cfg: Config, code: str, width: int | None = None, orig: bool = F
 
 
 def save(cfg: Config, body: dict) -> dict:
-    code = body["slug"]
-    known = dict(photos(cfg))
-    if code not in known:
-        raise ValueError("unknown photo")
+    code = body.get("slug")
+    original = _code(cfg, code)
     all_edits = edits(cfg)
-    res = result_path(cfg, code)
+    res = _inside(cfg, result_path(cfg, code))
     if body.get("reset"):
         res.unlink(missing_ok=True)
         all_edits.pop(code, None)
         _write(cfg, all_edits)
         return {"reset": code}
-    img = Image.open(known[code]).convert("RGB")
+    img = Image.open(original).convert("RGB")  # the untouched original, every time: edits never compound
     rot = int(body.get("rot") or 0)
     if rot not in (0, 90, 180, 270):
         raise ValueError("the rotation must be 0, 90, 180 or 270 degrees")
@@ -108,7 +146,7 @@ def save(cfg: Config, body: dict) -> dict:
 
 
 def _write(cfg: Config, data: dict) -> None:
-    p = edits_path(cfg)
+    p = _inside(cfg, edits_path(cfg))
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(data, indent=1) + "\n")
 
