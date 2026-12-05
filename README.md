@@ -5,6 +5,8 @@ and a person makes every decision that matters, with each one logged. Three real
 here as a case study from the records: a jewelry artist's archive back to 2005, an event gallery, and licensed images
 for an article.
 
+Shown working on [johnhiemstra.com/services/content-curation](https://johnhiemstra.com/services/content-curation).
+
 Built by **John Hiemstra** (design, architecture and every call a person made in these stories), working with a team
 of AI agents whose decisions and reviews are on the record in `docs/`.
 
@@ -51,6 +53,18 @@ and it names the one it misses. It needs Python 3.11 or later and Pillow, and no
 network. Open any gallery's `index.html` under `out/galleries/`, or run `python3 -m photocuration review` to serve the
 pages and remove photos for real.
 
+Then frame and tone a photo by hand:
+
+```bash
+python3 -m photocuration edit
+```
+
+That opens the crop and tone editor at `http://127.0.0.1:8771/crop/` on the demo's galleries: every photo on one contact
+sheet, then for each one a crop frame to drag, aspect presets, quarter turns, brightness, contrast and a curves editor,
+with the result previewed on black. Edits are stored as parameters in `out/crop/edits.json` and always applied to the
+untouched original; results go to `out/crop/out/`, and Reset takes an edit back. The server listens on this machine only
+and writes nowhere but `out/`.
+
 Then score a model against the person:
 
 ```bash
@@ -83,7 +97,7 @@ python3 -m photocuration dedupe candidates     # near-repeat groups to confirm; 
 python3 -m photocuration sheets make           # contact sheets and PROMPT.md for a model
 python3 -m photocuration sheets apply 001.json # record what the model said about sheet 001
 python3 -m photocuration review                # the review page, http://127.0.0.1:8771/
-python3 -m photocuration crop                  # the hand crop and tone editor
+python3 -m photocuration edit                  # the hand crop and tone editor, http://127.0.0.1:8771/crop/
 ```
 
 The library keeps your originals byte-for-byte, EXIF and GPS location included; publish the gallery pages and
@@ -99,7 +113,7 @@ sheets are files, and nothing leaves the machine on its own.
 | How does a model tag thousands of photos? | `src/photocuration/archive/sheets.py` (numbered contact sheets out, the model's JSON back, an unanswered cell reported and never guessed) · `out/sheets/PROMPT.md` after a demo run |
 | How does an old web copy find its original? | `src/photocuration/archive/ingest.py` (SHA-256, sources opened read-only and re-checked at the end) · `src/photocuration/archive/dedupe.py` (difference hash, notes and colour, average linkage, then the sharpest keeper) |
 | How does it judge a soft photo? | `src/photocuration/archive/quality.py` (Laplacian sharpness at a fixed size, JPEG quality from the quantization table) · `src/photocuration/archive/upscale_qc.py` (an upscaler's result beside the original at 100%) |
-| Why crop by hand? | `src/photocuration/archive/cropper.py` and [chapter 1](docs/chapters/01-jewelry-archive.md) (three machine passes, then a hand editor) |
+| Why crop by hand? | `src/photocuration/archive/cropper.py` (its security model at the top) · `tests/test_archive.py` (a save that writes the original, stacks edits or departs from the previewed table fails) · [chapter 1](docs/chapters/01-jewelry-archive.md) (three machine passes, then a hand editor) |
 | How do you keep a model's words in line? | `src/photocuration/words/gates.py` · `tests/test_words.py` (each planted defect caught by the gate that guards it) · [chapter 2](docs/chapters/02-event-gallery.md) |
 | How do you know an image is free to use? | `src/photocuration/commons/licence.py`, `src/photocuration/commons/search.py` · `tests/test_commons.py` · `demo/commons/` · [chapter 3](docs/chapters/03-article-images.md) |
 | Do the tests catch anything? | `tests/` plants the defect each check guards: a copy under a new name, a removal a rebuild must not undo, a cross-site write, a non-free licence, a draft that speaks for someone |

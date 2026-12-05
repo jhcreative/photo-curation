@@ -81,7 +81,26 @@ The fourth attempt was a hand editor in the browser: drag a frame, pick an aspec
 tone curve, and see the result on black. Edits are stored as parameters and applied to the untouched original, so
 nothing is lost by trying. The same notes record that building the editor first would have saved three rounds, and the
 team took a standing rule from it: once a person has corrected a machine twice on a matter of taste, the next step is a
-screen for that person, never another pass. The editor is in this repo as `src/photocuration/archive/cropper.py`.
+screen for that person, never another pass.
+
+## The editor
+
+The editor is a step of the engine here: `python3 -m photocuration edit` serves it on this machine only, at
+`http://127.0.0.1:8771/crop/`, over the demo's own output in `out/`. The first page shows every gallery photo on one
+contact sheet. A click opens a photo with a crop frame to drag and resize, aspect presets, quarter turns, brightness,
+contrast and a curves editor, and the result previewed on black.
+
+The reason for working by hand is in that day's records: three passes of machine framing misread a white ring on white
+and counted the holding fingers as the piece. The editor's header, written on November 23, gives it in one line:
+
+> The last 20% is a person's eye.
+
+Nothing the editor does is destructive. An edit is stored as parameters (the crop box, the turn and the tone settings)
+in `out/crop/edits.json`, and every save applies them again to the untouched original, never to an earlier result. The
+page turns the sliders and the curve into a 256-step tone table and previews with it; the server applies that same
+table, so the saved file is the one the person saw. Reset removes the edit and its result. Two tests hold those
+promises: one fails if a save writes the original or stacks on an earlier edit, and one fails if the saved image departs
+from the previewed table. The code is `src/photocuration/archive/cropper.py`, with its security model written at the top.
 
 ## What "silver" meant
 
