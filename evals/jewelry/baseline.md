@@ -1,6 +1,6 @@
 # The as-run baseline
 
-Jen, 2026-12-01; recomputed by Pete the same day on the 504 photos that ship. From `labels.tsv` (504 labelled
+George, 2026-12-01; recomputed by Roy the same day on the 504 photos that ship. From `labels.tsv` (504 labelled
 images; how they were counted, and the 35 taken out after each photo was looked at, is in `RECONCILE.md`). Every
 number here is reproduced by `python3 -m photocuration eval score`, which needs no API key, and checked by
 `tests/test_evals.py`.

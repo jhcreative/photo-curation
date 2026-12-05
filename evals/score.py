@@ -1,4 +1,4 @@
-"""Score a model's keep/remove calls against the reviewer's labels (Jen, 2026-12-01).
+"""Score a model's keep/remove calls against the reviewer's labels (George, 2026-12-01).
 
     python3 evals/score.py <run dir>          # rescore a recorded run; does not append
 
@@ -30,7 +30,7 @@ EVALS = Path(__file__).resolve().parent
 GOLD = EVALS / "jewelry" / "labels.tsv"
 SCORES = EVALS / "runs" / "scores.jsonl"
 
-# The bar (Jen, 2026-12-01): "the model's first cut is worth handing to a person". The as-run picks kept everything
+# The bar (George, 2026-12-01): "the model's first cut is worth handing to a person". The as-run picks kept everything
 # and scored precision 0.388 (209 of 539, the set before the last 35 photos came out; 0.373 on the 504 that ship);
 # a rerun earns the bar when at least 6 in 10 of its keeps survive the reviewer, it catches at least 6 in 10 of his
 # removals, it agrees on 7 in 10 photos overall, and every photo got an answer. Set before any rerun was scored; not
@@ -111,7 +111,7 @@ def score(pred: dict[str, str], gold: dict[str, dict] | None = None) -> dict:
     res["meets"] = {k: _meets(res.get(k), v) for k, v in TARGETS.items()}
     res["all_met"] = all(res["meets"].values())
     # The bar again on the held-out half alone: pick-v2's rubric was counted from the other half, so its whole-set
-    # score flatters it. A reader needs both verdicts side by side (Cesar's cold review, 2026-12-01).
+    # score flatters it. A reader needs both verdicts side by side (Toby's cold review, 2026-12-01).
     hm = res["holdout"]
     res["holdout_met"] = all(_meets(hm.get(k), v) for k, v in TARGETS.items() if not isinstance(v, bool))
     return res

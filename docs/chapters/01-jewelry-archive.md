@@ -127,7 +127,7 @@ must clear written in code and the model ID and the prompt's SHA-256 on every sc
 
 Photographs of customers' hands, of pieces held in a hand, of Heather at her bench and of her family never enter this
 repo or its numbers. They are left out for the sake of the people in them: 553 photographs by their category, and 35
-more taken out when two of the team's AI agents, Pete and then Orly on a second look, checked every photograph before
+more taken out when two of the team's AI agents, Roy and then Orly on a second look, checked every photograph before
 it shipped. Those showed a hand or a person in the frame, a cufflink worn on a shirt cuff, a name, a phone number or a
 private paper, and one was a trade-show case nobody could confirm as her work. The 267 trinkets, built but never
 reviewed, have no label and are left out too. That leaves a public set of **504** photographs that Claude placed in a

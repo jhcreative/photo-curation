@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""E3: the recorded rerun. The same pick task through the API, scored against the reviewer's labels (Jen, 2026-12-01).
+"""E3: the recorded rerun. The same pick task through the API, scored against the reviewer's labels (George, 2026-12-01).
 
     ANTHROPIC_API_KEY=... python3 -m photocuration eval run --prompt evals/prompts/pick-v2.md [--limit N] [--model ID]
     ANTHROPIC_API_KEY=... python3 evals/rerun.py --prompt v2 [--limit N]          # the same thing, called directly

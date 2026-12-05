@@ -1,0 +1,64 @@
+/* The JHC series frame, 16:9 (Henry, 2026-12-05). Geometry: the Tailor series frame v2, measured from the JHC
+   portfolio film (S4): top band 0-88, window 1920 x 880 at y 88 (the capture at 1:1), bottom band 968-1080.
+   Skin: tailor demo/jhc-portfolio skin-jhc (tokens.css), the house colours of writer-brand-kit common.css v4.
+   Orange is accent only (PQ-31): the series name, the info's maker, the end card's kicker and rule. px throughout:
+   a video frame is container geometry (PQ-16). Fonts are vendored files (SIL OFL), never a Google link. */
+@font-face{font-family:'Fira Sans';font-weight:500;font-display:block;src:url(fonts/fira-sans-500-latin.woff2) format('woff2');}
+@font-face{font-family:'Fira Sans';font-weight:600;font-display:block;src:url(fonts/fira-sans-600-latin.woff2) format('woff2');}
+@font-face{font-family:'Fira Sans';font-weight:700;font-display:block;src:url(fonts/fira-sans-700-subset.woff2) format('woff2');}
+@font-face{font-family:'Libertinus Serif';font-weight:400;font-display:block;src:url(fonts/libertinus-serif-400-latin.woff2) format('woff2');}
+:root{--ink:#1c1b19;--paper:#ffffff;--rule:#e7e3dc;--faint:#9a968f;--accent:#F7941E;
+  --display:'Fira Sans',system-ui,sans-serif;--voice:'Libertinus Serif',Georgia,serif;}
+html,body{margin:0;padding:0;}
+body{width:1920px;height:1080px;overflow:hidden;position:relative;background:var(--ink);
+  -webkit-font-smoothing:antialiased;text-rendering:geometricPrecision;}
+.frame{position:absolute;inset:0;background:var(--ink);overflow:hidden;}
+
+/* the window: the footage at 1:1; components draw into it */
+.window{position:absolute;left:0;top:88px;width:1920px;height:880px;overflow:hidden;background:var(--ink);}
+
+/* bands: ink, no rule. Top: the maker left (the mark, then the name), the series right. Bottom: the location left
+   (the JHC voice's slot, Libertinus 44), the info right (the JHC label's slot, Fira 600 20 caps). */
+.band{position:absolute;left:0;right:0;}
+.top{top:0;height:88px;}
+.bot{top:968px;height:112px;}
+.maker{position:absolute;left:96px;top:24px;height:40px;display:flex;align-items:center;gap:16px;}
+.maker .mark{height:40px;width:40px;display:block;}
+.maker .name{font:700 20px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--paper);white-space:nowrap;}
+.series{position:absolute;right:96px;top:34px;font:600 20px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;
+  color:var(--accent);white-space:nowrap;}
+.label{position:absolute;left:96px;top:31px;font:400 44px/50px var(--voice);color:var(--paper);white-space:nowrap;letter-spacing:-.005em;}
+.info{position:absolute;right:96px;top:46px;font:600 20px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;
+  color:var(--rule);white-space:nowrap;}
+.info .sep{color:var(--faint);padding:0 .5em;}
+
+/* the payoff (the opening): the machine's crop and the hand's, side by side on black, as the lightbox shows a cover */
+.payoff{display:none;position:absolute;inset:0;background:#000;justify-content:center;align-items:center;gap:120px;}
+.is-payoff .payoff{display:flex;}
+.payoff figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:24px;}
+.payoff .pic{width:680px;height:680px;display:flex;align-items:center;justify-content:center;}
+.payoff img{max-width:680px;max-height:680px;display:block;}
+.payoff figcaption{font:600 20px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--rule);white-space:nowrap;}
+
+/* a cover on black: the saved file, whole, centred */
+.cover{display:none;position:absolute;inset:0;background:#000;align-items:center;justify-content:center;}
+.is-cover .cover{display:flex;}
+.cover img{max-width:1600px;max-height:800px;display:block;}
+
+/* the end card: the JHC portfolio film's card (skin-jhc stills.html .end), measured positions; the bands step aside.
+   Left half only: x >= 1000 stays clear for YouTube end-screen elements (the renderer gates it). */
+.endcard{display:none;position:absolute;inset:0;background:var(--ink);}
+.is-end .endcard{display:block;}
+.is-end .band,.is-end .window{display:none;}
+.endcard .kicker{position:absolute;left:96px;top:372px;font:600 22px/1 var(--display);letter-spacing:.12em;text-transform:uppercase;
+  color:var(--accent);white-space:nowrap;}
+.endcard .rule{position:absolute;left:96px;top:420px;width:720px;height:3px;background:var(--accent);}
+.endcard .lockup{position:absolute;left:96px;top:460px;display:flex;align-items:center;gap:32px;}
+.endcard .lockup img{width:160px;height:160px;display:block;}
+.endcard .wordmark{font:700 44px/1.05 var(--display);text-transform:uppercase;color:var(--paper);letter-spacing:.01em;white-space:nowrap;}
+.endcard .wordmark .sub{display:block;font:500 26px/1.2 var(--display);text-transform:none;color:var(--rule);margin-top:10px;letter-spacing:0;}
+.endcard .url{position:absolute;left:96px;top:668px;font:400 40px/1 var(--voice);color:var(--rule);white-space:nowrap;}
+
+.guide{position:absolute;background:rgba(220,40,40,.22);outline:1px dashed rgba(255,80,80,.9);display:none;
+  font:500 22px/1.2 var(--display);color:#fff;padding:8px;box-sizing:border-box;}
+body.guides .guide{display:block;}

@@ -1,0 +1,337 @@
+{
+ "edlVersion": "0.1.0-series",
+ "id": "content-curation-editor.16x9.v1",
+ "author": "Henry",
+ "date": "2026-12-05",
+ "status": "v1 for John: the hand crop and tone editor, for 'Curated by hand' on johnhiemstra.com/services/content-curation and the photo-curation repo.",
+ "story": {
+  "idea": "A machine framed a white ring on white and cut its left side off. A person opens it in the editor, drags the crop to the whole ring, lifts the brightness, pulls two curve points, saves; the sheet marks it edited. The take re-makes John's own edit of 2026-11-23 (box, brightness, curve), and the file it writes is byte-identical to the real cover.",
+  "honesty": "Shot on a scratch copy of the HRH repo (review.py on 127.0.0.1:8779); the copy's cover was set to the machine's proposal and its hand edit removed before the take. Heather's real repo is untouched (checksums in RECORD.md)."
+ },
+ "source": {
+  "videos": {
+   "take": {
+    "path": "out/take-2/take.webm",
+    "sha256": "cc40b414bd97a2e9ab82b632345cde04047b6021da2fe953608edf2b644d1965",
+    "size": [
+     3840,
+     1760
+    ],
+    "fps": 25,
+    "viewport": [
+     1920,
+     880
+    ],
+    "scale": 2,
+    "events": {
+     "path": "out/take-2/events.json",
+     "sha256": "9e5bfebb78a0fa18d81e326a3d2f3e5f51cae70d053e77039d26fdfa6c5dad8f"
+    }
+   }
+  }
+ },
+ "assets": {
+  "before": {
+   "path": "assets/before-machine-crop.jpg",
+   "sha256": "d4940596899f567ecfe1829613a15aa704c3b2bdfa7b62e3b56fb0cba9c95825"
+  },
+  "after": {
+   "path": "assets/after-by-hand.jpg",
+   "sha256": "afd8b6e03e273f1bd372842eb0144cf0f90d3d0bc09b1551487931cc8cfaa9a1"
+  }
+ },
+ "output": {
+  "aspect": "16:9",
+  "size": [
+   1920,
+   1080
+  ],
+  "fps": 30,
+  "platforms": [
+   "youtube",
+   "johnhiemstra.com"
+  ]
+ },
+ "frame": {
+  "skin": "frame/ (JHC series frame: top band mark + name | series, bottom band location | info)",
+  "series": "Content Curation",
+  "info": "Heather Reilly Metalsmith",
+  "sub": "Jewelry covers",
+  "cursor": "drawn in the take (take.mjs), shown on aims, clicks and drags only"
+ },
+ "music": {
+  "mode": "A (licensed track in the master)",
+  "track": "Suspension",
+  "artists": [
+   "Anna Dager",
+   "Hanna Ekström"
+  ],
+  "source": "Epidemic Sound",
+  "licence": "Epidemic Sound subscription (John Hiemstra), signed up 2026-10-02",
+  "credit": "Music: \"Suspension\" by Anna Dager & Hanna Ekström (Epidemic Sound)",
+  "path": "~/Downloads/ES_Suspension - Anna Dager.mp3",
+  "sha256": "35a7a0a1495f0188311163baa8e6da16209fda523dadfdd00fab20c248d3d5c8",
+  "grid": {
+   "periodMs": 480,
+   "firstBeatMs": 335,
+   "method": "125.00 BPM, the series fit (tailor 03-shop.16x9.v2.json)"
+  },
+  "region": {
+   "inMs": 13775,
+   "outMs": 59375,
+   "note": "in on k28; the end card on k117 (56.495 s) as in DEMO-10"
+  },
+  "fadeInMs": 15,
+  "fadeOut": {
+   "startMs": 43680,
+   "durMs": 1920
+  },
+  "loudness": {
+   "I": -14,
+   "TP": -2.5,
+   "LRA": 11,
+   "note": "the DEMO-10 setting (M13)"
+  }
+ },
+ "timing": {
+  "authority": "music",
+  "note": "every clip a whole number of beats; footage 1x; scrolls whole"
+ },
+ "durationMs": 45600,
+ "cut": [
+  "the warm-up before 2.48 (every thumb fetched once, back to the top)",
+  "the editor's still arrival 9.30-10.88 (nothing moves: identical frames)",
+  "the still look after the crop 20.96-21.59",
+  "the still after the second curve point 32.15-32.42",
+  "the sheet's arrival and its still 37.70-39.01 (thumbs painting, then nothing moves)",
+  "the last hold 44.29-46.3"
+ ],
+ "events": [
+  {
+   "id": "v01",
+   "track": "v1",
+   "type": "component",
+   "component": "payoff",
+   "at": 0,
+   "dur": 2880,
+   "params": {
+    "before": "before",
+    "after": "after",
+    "beforeCap": "Machine crop",
+    "afterCap": "By hand"
+   },
+   "label": "Before and After",
+   "why": "Payoff first: the machine's proposed crop (proposals.json C087) beside John's hand crop, the real cover files, on black."
+  },
+  {
+   "id": "l01",
+   "track": "label",
+   "at": 0,
+   "dur": 2880,
+   "text": "Before and After"
+  },
+  {
+   "id": "v02",
+   "track": "v1",
+   "type": "clip",
+   "src": "take",
+   "at": 2880,
+   "dur": 6720,
+   "label": "Contact Sheet",
+   "view": [
+    {
+     "t": 0,
+     "x": 0,
+     "y": 0,
+     "w": 3840
+    },
+    {
+     "t": 4800,
+     "x": 0,
+     "y": 0,
+     "w": 3840
+    },
+    {
+     "t": 5520,
+     "easeMs": 720,
+     "x": 1280,
+     "y": 213,
+     "w": 2560
+    }
+   ],
+   "why": "Every cover on one sheet: two still beats, the brisk scroll to the piece (machine crop, ring cut at the left edge), the push-in as the ring aims at it, its real hover, the click; out 100 ms before the editor paints (9.30).",
+   "in": 2480,
+   "out": 9200
+  },
+  {
+   "id": "l02",
+   "track": "label",
+   "at": 2880,
+   "dur": 6720,
+   "text": "Contact Sheet"
+  },
+  {
+   "id": "v03",
+   "track": "v1",
+   "type": "clip",
+   "src": "take",
+   "at": 9600,
+   "dur": 10080,
+   "label": "Crop Editor",
+   "view": [
+    {
+     "t": 0,
+     "x": 0,
+     "y": 0,
+     "w": 3840
+    }
+   ],
+   "why": "The editor on the whole original (two still beats), the top-left corner dragged in, then the bottom-right: John's box, 1070 x 1098 px, one beat to read it.",
+   "in": 10880,
+   "out": 20960
+  },
+  {
+   "id": "l03",
+   "track": "label",
+   "at": 9600,
+   "dur": 10080,
+   "text": "Crop Editor"
+  },
+  {
+   "id": "v04",
+   "track": "v1",
+   "type": "clip",
+   "src": "take",
+   "at": 19680,
+   "dur": 10560,
+   "label": "Crop Editor",
+   "view": [
+    {
+     "t": 0,
+     "x": 0,
+     "y": 0,
+     "w": 3840
+    }
+   ],
+   "why": "Brightness to 15, then two curve points pulled under the diagonal; the preview on black changes with each.",
+   "in": 21590,
+   "out": 32150
+  },
+  {
+   "id": "l04",
+   "track": "label",
+   "at": 19680,
+   "dur": 10560,
+   "text": "Crop Editor"
+  },
+  {
+   "id": "v05",
+   "track": "v1",
+   "type": "clip",
+   "src": "take",
+   "at": 30240,
+   "dur": 5280,
+   "label": "Crop Editor",
+   "view": [
+    {
+     "t": 0,
+     "x": 0,
+     "y": 0,
+     "w": 3840
+    }
+   ],
+   "why": "Save ('saved 1070 x 1098'), a beat to read it, then back to all covers; out 120 ms before the sheet paints (37.82).",
+   "in": 32420,
+   "out": 37700
+  },
+  {
+   "id": "l05",
+   "track": "label",
+   "at": 30240,
+   "dur": 5280,
+   "text": "Crop Editor"
+  },
+  {
+   "id": "v06",
+   "track": "v1",
+   "type": "clip",
+   "src": "take",
+   "at": 35520,
+   "dur": 5280,
+   "label": "Contact Sheet",
+   "view": [
+    {
+     "t": 0,
+     "x": 0,
+     "y": 0,
+     "w": 3840
+    },
+    {
+     "t": 3880,
+     "x": 0,
+     "y": 0,
+     "w": 3840
+    },
+    {
+     "t": 4360,
+     "easeMs": 480,
+     "x": 1920,
+     "y": 360,
+     "w": 1920
+    }
+   ],
+   "why": "The sheet again (118 edited), the same scroll, then a push-in to 2x on the piece: the new crop, marked edited, held.",
+   "in": 39010,
+   "out": 44290
+  },
+  {
+   "id": "l06",
+   "track": "label",
+   "at": 35520,
+   "dur": 5280,
+   "text": "Contact Sheet"
+  },
+  {
+   "id": "v07",
+   "track": "v1",
+   "type": "component",
+   "component": "cover",
+   "at": 40800,
+   "dur": 1920,
+   "params": {
+    "src": "after"
+   },
+   "label": "Saved Cover",
+   "why": "The saved cover, whole, on black (the file the editor wrote: byte-identical to John's own cover of 2026-11-23)."
+  },
+  {
+   "id": "l07",
+   "track": "label",
+   "at": 40800,
+   "dur": 1920,
+   "text": "Saved Cover"
+  },
+  {
+   "id": "v08",
+   "track": "v1",
+   "type": "component",
+   "component": "end-card",
+   "at": 42720,
+   "dur": 2880,
+   "params": {
+    "kicker": "Content Curation",
+    "tagline": "Curated by hand.",
+    "url": "johnhiemstra.com/services/content-curation"
+   },
+   "label": "",
+   "why": "The JHC end card, hard in on k117 (a strong downbeat), the bands aside; the music fades over its last 4 beats."
+  },
+  {
+   "id": "l08",
+   "track": "label",
+   "at": 42720,
+   "dur": 2880,
+   "text": ""
+  }
+ ]
+}

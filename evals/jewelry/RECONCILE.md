@@ -1,6 +1,6 @@
 # The labelled set, reconciled
 
-Jen, 2026-12-01. Built by `evals/jewelry/build_labels.py` from the private archive's records (read-only); every count
+George, 2026-12-01. Built by `evals/jewelry/build_labels.py` from the private archive's records (read-only); every count
 below is in `counts.json`, written by the same run as `labels.tsv`.
 
 > **Consent.** These labels are the removal statistics for one maker's own work. Heather Reilly said yes on
@@ -86,7 +86,7 @@ W, H and S together drop **553** reviewed items (105 kept, 448 removed).
 
 Once the photos themselves were to be published, every process (P) and web-card (G) photo, and every other photo at
 contact-sheet size, was looked at one by one before it shipped. Two of the team's AI agents did the looking, on
-2026-12-01: Pete first, who took out 27, then Orly on a second look, who took out 8 more (one with fingers in the frame,
+2026-12-01: Roy first, who took out 27, then Orly on a second look, who took out 8 more (one with fingers in the frame,
 six cufflinks worn on a shirt cuff, and one trade-show case not confirmed as the maker's work). That makes 35. Their
 IDs and reasons are in `excluded.tsv`; the images are not in this repo.
 

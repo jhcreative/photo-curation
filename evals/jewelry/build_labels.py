@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""E1: the labelled set. Claude's gallery picks against the reviewer's removals (Jen, 2026-12-01).
+"""E1: the labelled set. Claude's gallery picks against the reviewer's removals (George, 2026-12-01).
 
     python3 evals/jewelry/build_labels.py --root <private archive root>
 
@@ -17,7 +17,7 @@ What counts as a labelled image: every image that appeared as an item in a built
 so every logged removal is a built item, and every built item not removed is in a gallery manifest today. Trinkets was
 built and never reviewed (parked, 2026-11-14), so it has no labels. Categories W (worn, customers' hands), H (in hand)
 and S (at the bench) are dropped from the public set by the plan, whatever their label. Then the photos a person
-looked at one by one and took out (excluded.tsv: a hand, a person, a private name or document in the frame; Pete,
+looked at one by one and took out (excluded.tsv: a hand, a person, a private name or document in the frame; Roy,
 2026-12-01) are dropped too, so the labelled set is exactly the photos in demo/heather/eval/.
 
 Writes evals/jewelry/labels.tsv and evals/jewelry/counts.json (aggregates for RECONCILE.md). Prints the counts.
