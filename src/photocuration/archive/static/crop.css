@@ -27,3 +27,7 @@ input[type=range]{width:100%}#curve{background:#111;border:1px solid var(--line)
 .status{color:var(--acc)}
 @media (max-width:900px){body.edit{display:block;height:auto;overflow:auto}.ed{grid-template-columns:1fr}.stage{height:60vh}
 #cwrap{height:260px}#prev{height:300px}}
+.actions .rm{grid-column:1/-1;color:#ff9b93;border-color:#7a3b36}.actions .rm:hover{background:#b3261e;color:#fff}
+/* Story mode: the 9:16 box only; turn and tone belong to the gallery edit, so their controls rest */
+body.story #aspects{display:none}body.story #rotrow,body.story .tonebox{opacity:.4}body.story .tonebox canvas{pointer-events:none}
+body.story .stage{outline:2px solid #9ecbff;outline-offset:-2px}

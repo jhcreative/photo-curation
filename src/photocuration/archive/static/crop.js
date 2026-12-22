@@ -7,6 +7,27 @@ const cv=document.getElementById('cv'),cx=cv.getContext('2d'),pv=document.getEle
 const ASPECTS=[['free',0],['original',-1],['1:1',1],['4:5',4/5],['5:4',5/4],['3:4',3/4],['4:3',4/3]];
 let ratio='free',aspect=0,box=S.box?S.box.slice():[0,0,W,H],scale=1,drag=null;
 const tone=Object.assign({br:0,ct:0,curve:[[0,0],[255,255]]},S.tone);
+// the story crop: a second box, 9:16 only, saved apart from the gallery crop. It takes the gallery edit's saved turn
+// and tone, so in Story mode the turn and tone controls are off, and the switch waits until the gallery edit is saved.
+let mode='gallery',gview=null,sdraft=null,storySaved=!!S.story,clean='';
+let gbusy=0;  // gallery saves and resets in flight
+const snap=()=>JSON.stringify({box:(mode==='story'?gview.box:box).map(Math.round),rot,tone});  // the gallery edit, in either mode
+function storyStart(){const [x0,y0,x1,y1]=gview.box,mx=(x0+x1)/2,my=(y0+y1)/2;let h=H,w=h*9/16;if(w>W){w=W;h=w*16/9;}
+  const nx=Math.min(Math.max(mx-w/2,0),W-w),ny=Math.min(Math.max(my-h/2,0),H-h);return [nx,ny,nx+w,ny+h];}
+function storyNote(){document.getElementById('modenote').textContent=mode==='gallery'?'The gallery crop, aspect free.':
+  storySaved?'The saved story crop, 9:16. Reset removes only the story crop.':
+  'Not saved yet: the largest 9:16 box on the gallery crop. Save it for it to count.';}
+function setMode(m){if(m===mode)return;
+  if(m==='story'){if(gbusy){st.textContent='still saving the gallery edit: switch when it is saved';return;}
+    if(snap()!==clean){st.textContent='save the gallery edit first: the story takes its turn and tone';return;}
+    gview={box:box.slice(),aspect,ratio};box=(sdraft||S.story||storyStart()).slice();aspect=9/16;ratio='9:16';}
+  else{sdraft=box.slice();box=gview.box;aspect=gview.aspect;ratio=gview.ratio;}
+  mode=m;document.body.classList.toggle('story',m==='story');
+  document.getElementById('mg').setAttribute('aria-pressed',m==='gallery');document.getElementById('ms').setAttribute('aria-pressed',m==='story');
+  document.querySelectorAll('#aspects button,#rotrow button,.tonebox input').forEach(el=>{el.disabled=m==='story';});
+  document.getElementById('reset').textContent=m==='story'?'Reset story crop':'Reset to original';
+  history.replaceState(null,'',m==='story'?'#story':location.pathname);storyNote();st.textContent='';draw();}
+document.getElementById('mg').onclick=()=>setMode('gallery');document.getElementById('ms').onclick=()=>setMode('story');
 // aspect buttons
 const ab=document.getElementById('aspects');
 ASPECTS.forEach(([n,a])=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{aspect=a;ratio=n;
@@ -66,7 +87,8 @@ cv.addEventListener('pointermove',e=>{const [x,y]=pt(e);if(!drag){const h=hit(x,
     box=[Math.max(0,Math.min(x0,x1)),Math.max(0,Math.min(y0,y1)),Math.min(W,Math.max(x0,x1)),Math.min(H,Math.max(y0,y1))];}
   draw();});
 cv.addEventListener('pointerup',()=>{drag=null;});
-document.addEventListener('keydown',e=>{const k={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(e.target.tagName==='INPUT')return;if(e.key==='['||e.key===']'){turn(e.key===']');return;}if(!k)return;
+document.addEventListener('keydown',e=>{const k={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(e.target.tagName==='INPUT')return;if((e.key==='s'||e.key==='S')&&!e.metaKey&&!e.ctrlKey&&!e.altKey){setMode(mode==='story'?'gallery':'story');return;}
+  if(e.key==='['||e.key===']'){if(mode==='gallery')turn(e.key===']');return;}if(!k)return;
   e.preventDefault();const s=e.shiftKey?10:1,w=box[2]-box[0],h=box[3]-box[1];let x0=Math.min(Math.max(box[0]+k[0]*s,0),W-w),y0=Math.min(Math.max(box[1]+k[1]*s,0),H-h);box=[x0,y0,x0+w,y0+h];draw();});
 // sliders
 [['br','brv'],['ct','ctv']].forEach(([id,o])=>{const el=document.getElementById(id);el.value=tone[id];document.getElementById(o).textContent=tone[id];
@@ -87,10 +109,39 @@ cc.addEventListener('dblclick',e=>{const [x,y]=cpt(e);const i=tone.curve.findInd
   if(i>0&&i<tone.curve.length-1){tone.curve.splice(i,1);drawCurve();preview();}});
 // save
 const st=document.getElementById('status');
-async function post(body){const r=await fetch('/api/crop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  const t=await r.text();if(!r.ok)throw new Error(t);return JSON.parse(t);}
-async function save(next){st.textContent='saving…';try{const r=await post({slug:S.slug,box:box.map(Math.round),rot,tone,lut:lut()});
-  st.textContent='saved '+r.size.join(' × ');if(next&&S.next)location.href='/crop/'+encodeURIComponent(S.next);}catch(e){st.textContent='not saved: '+e.message;}}
+// One request at a time, in the order they were asked for: two saves in flight could land in either order. The body is
+// fixed when it is asked for, so an edit made while it waits is not in it.
+let last=Promise.resolve();
+function post(body){const b=JSON.stringify(body),p=last.then(async()=>{const r=await fetch('/api/crop',{method:'POST',headers:{'Content-Type':'application/json'},body:b});
+  const t=await r.text();if(!r.ok)throw new Error(t);return JSON.parse(t);});last=p.catch(()=>{});return p;}
+// A person can switch modes or edit while a request is in flight. So the mode and the state that was sent are taken
+// before it goes, and the reply only touches what hasn't changed since; a newer edit stays, and stays unsaved.
+const storyBox=()=>JSON.stringify(((mode==='story'?box:sdraft)||S.story||[]).map(Math.round));
+function storyReply(saved,sent){const same=storyBox()===sent;S.story=saved;storySaved=!!saved;
+  if(same){sdraft=null;if(mode==='story'){box=saved?saved.slice():storyStart();draw();}}storyNote();return same;}
+// after a gallery reply: the server may have turned or dropped the story box
+function galleryReply(r){S.story=r.story_box;storySaved=!!r.story_box;sdraft=null;storyNote();}
+async function save(next){const m=mode;let same,note;st.textContent='saving…';try{
+  if(m==='story'){const sent=box.map(Math.round),r=await post({slug:S.slug,story:true,box:sent});
+    same=storyReply(r.box,JSON.stringify(sent))&&snap()===clean;note='story saved '+r.size.join(' × ');}
+  else{const sent=snap();gbusy++;try{const r=await post({slug:S.slug,box:box.map(Math.round),rot,tone,lut:lut()});clean=sent;galleryReply(r);
+      same=snap()===sent;note='saved '+r.size.join(' × ')+(r.story?' · story '+r.story:'');}finally{gbusy--;}}
+  st.textContent=note+(same?'':' · changed since: save again');
+  if(next&&S.next&&same)location.href='/crop/'+encodeURIComponent(S.next)+(m==='story'?'#story':'');}catch(e){st.textContent='not saved: '+e.message;}}
 document.getElementById('save').onclick=()=>save(false);document.getElementById('savenext').onclick=()=>save(true);
-document.getElementById('reset').onclick=async()=>{try{await post({slug:S.slug,reset:true});location.reload();}catch(e){st.textContent='not reset: '+e.message;}};
-img.onload=()=>{rot=[90,180,270].includes(S.rot)?S.rot:0;paint();if(!S.box)box=[0,0,W,H];layout();draw();drawCurve();};window.addEventListener('resize',()=>{layout();draw();});
+document.getElementById('reset').onclick=async()=>{const m=mode;try{
+  if(m==='story'){const sent=storyBox();await post({slug:S.slug,story:true,reset:true});storyReply(null,sent);st.textContent='story crop removed';}
+  else{const sent=snap();gbusy++;try{const r=await post({slug:S.slug,reset:true});if(snap()===sent){location.reload();return;}
+      clean='';galleryReply(r);st.textContent='reset · changed since: save to keep the new edit';}finally{gbusy--;}}}
+  catch(e){st.textContent='not reset: '+e.message;}};
+// remove: the review page's own removal (logged, never deletes the original); undo is on the contact sheet
+async function removePhoto(){st.textContent='removing…';try{const r=await fetch('/api/remove',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({gallery:S.gallery,shas:[S.sha]})});if(!r.ok)throw new Error(await r.text());
+  location.href='/crop/'+encodeURIComponent(S.next||S.prev||'');}catch(e){st.textContent='not removed: '+e.message;}}
+document.getElementById('remove').onclick=removePhoto;
+// Delete removes the photo only from the focused stage, in Gallery mode: never Backspace, never from a just-clicked
+// button or a field, never while framing a story
+const stage=document.getElementById('stage');cv.addEventListener('pointerdown',()=>stage.focus({preventScroll:true}));
+document.addEventListener('keydown',e=>{if(e.key==='Delete'&&mode==='gallery'&&document.activeElement===stage){e.preventDefault();removePhoto();}});
+img.onload=()=>{rot=[90,180,270].includes(S.rot)?S.rot:0;paint();if(!S.box)box=[0,0,W,H];layout();draw();drawCurve();
+  clean=snap();if(location.hash==='#story')setMode('story');};window.addEventListener('resize',()=>{layout();draw();});

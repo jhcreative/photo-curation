@@ -6,6 +6,7 @@ import csv
 import http.client
 import io
 import json
+import os
 import random
 import re
 import shutil
@@ -13,9 +14,11 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,7 +29,7 @@ from PIL import Image, ImageDraw, ImageFilter  # noqa: E402
 from photocuration import config as config_mod  # noqa: E402
 from photocuration.__main__ import _delegate  # noqa: E402
 from photocuration.archive import catalog as C  # noqa: E402
-from photocuration.archive import cropper, dedupe, galleries, ingest, quality, review, sheets  # noqa: E402
+from photocuration.archive import cropper, dedupe, galleries, ingest, quality, review, sheets, story  # noqa: E402
 
 
 def photo(seed: int, size=(1400, 1000)) -> Image.Image:
@@ -199,6 +202,17 @@ class Review(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
+    def test_restore_undoes_a_removal_under_the_same_code(self):
+        before = galleries.read_manifest(self.cfg, "rings")
+        victim = before[0]
+        self.assertEqual(review.remove(self.cfg, "rings", [victim["sha"]]), 1)
+        self.assertEqual(review.restore(self.cfg, "rings", ["not-a-sha"]), 0)
+        self.assertEqual(review.restore(self.cfg, "rings", [victim["sha"]]), 1)
+        self.assertEqual({r["code"] for r in galleries.read_manifest(self.cfg, "rings")}, {r["code"] for r in before})
+        page = cropper.sheet(self.cfg)
+        self.assertIn(f'data-sha="{victim["sha"]}">✕', page)
+        self.assertNotIn("<h2>Removed", page)
+
     def test_remove_logs_and_survives_rebuild(self):
         rows = galleries.read_manifest(self.cfg, "rings")
         victim = rows[0]
@@ -244,7 +258,9 @@ class Review(unittest.TestCase):
             self.assertEqual(post("text/plain"), 415)
             self.assertEqual(post("application/json", "http://evil.example"), 403)
             self.assertEqual(len(galleries.read_manifest(self.cfg, "rings")), 5)
-            self.assertEqual(post("application/json"), 200)
+            self.assertEqual(post("application/json"), 403, "a POST with no Origin and no Sec-Fetch-Site was accepted")
+            self.assertEqual(len(galleries.read_manifest(self.cfg, "rings")), 5)
+            self.assertEqual(post("application/json", f"http://127.0.0.1:{port}"), 200)
             self.assertEqual(len(galleries.read_manifest(self.cfg, "rings")), 4)
             for path, want in (("/library/catalog.sqlite", 404), ("/galleries/rings/", 200), ("/crop/", 200)):
                 try:
@@ -265,6 +281,8 @@ class Review(unittest.TestCase):
         def call(method, path, host=None, body=None, headers=None):
             c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
             h = dict(headers or {})
+            if method == "POST" and "Origin" not in h and not h.pop("_no_origin", None):
+                h["Origin"] = f"http://127.0.0.1:{port}"  # what a browser sends on a same-origin POST
             c.putrequest(method, path, skip_host=True)
             c.putheader("Host", host if host is not None else f"127.0.0.1:{port}")
             for k, v in h.items():
@@ -392,6 +410,110 @@ class Review(unittest.TestCase):
         for path in ("/crop/..%2F..%2Fescape", "/crop-img/..%2Fx.jpg", "/crop/NOPE-1"):
             self.assertEqual(call("GET", path)[0], 404, path)
 
+    # the story crop: a second, optional 9:16 box beside the gallery crop
+    def _gallery_files(self):
+        out = cropper.crop_dir(self.cfg)
+        return {p.relative_to(out): p.read_bytes() for p in out.rglob("*") if p.is_file() and "story" not in p.parts}
+
+    def test_story_save_leaves_the_gallery_files_byte_identical(self):
+        r = galleries.read_manifest(self.cfg, "rings")[0]
+        orig = self.cfg.workspace / r["file"]
+        before = C.sha256(orig)
+        cropper.save(self.cfg, {"slug": r["code"], "box": [100, 50, 900, 650], "lut": list(range(256))})
+        gallery = self._gallery_files()
+        res = cropper.save(self.cfg, {"slug": r["code"], "story": True, "box": [400, 0, 900, 1000]})
+        self.assertEqual(res["story"], r["code"])
+        self.assertTrue(cropper.story_path(self.cfg, r["code"]).exists())
+        self.assertIn(r["code"], cropper.story_edits(self.cfg))
+        self.assertEqual(self._gallery_files(), gallery, "a story save touched the gallery crop")
+        self.assertEqual(C.sha256(orig), before, "the original was written")
+
+    def test_story_output_is_exactly_9_16(self):
+        r = galleries.read_manifest(self.cfg, "rings")[0]
+        for box in ([13, 7, 500, 900], [0, 0, 1400, 1000], [-50, -50, 2000, 2000], [700.4, 10.6, 1263.2, 999.9]):
+            cropper.save(self.cfg, {"slug": r["code"], "story": True, "box": box})
+            w, h = Image.open(cropper.story_path(self.cfg, r["code"])).size
+            self.assertEqual(w * 16, h * 9, (box, w, h))
+            self.assertEqual(cropper.story_edits(self.cfg)[r["code"]]["size"], [w, h])
+        # a turned photo: the story box is in the turned image's pixels, still exactly 9:16
+        cropper.save(self.cfg, {"slug": r["code"], "box": [0, 0, 1000, 1400], "rot": 90, "lut": list(range(256))})
+        cropper.save(self.cfg, {"slug": r["code"], "story": True, "box": [0, 0, 1000, 1400]})
+        w, h = Image.open(cropper.story_path(self.cfg, r["code"])).size
+        self.assertEqual((w * 16, h), (h * 9, 1392))  # 9 x 87 by 16 x 87, as large as the turned 1000 x 1400 allows
+        for bad in ({"box": [0, 0, 20, 20]}, {"box": [0, 0, "x", 9]}, {"box": None}):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                cropper.save(self.cfg, {"slug": r["code"], "story": True, **bad})
+
+    def test_story_follows_the_gallery_tone(self):
+        r = galleries.read_manifest(self.cfg, "rings")[1]
+        box = [500, 0, 1050, 1000]
+        cropper.save(self.cfg, {"slug": r["code"], "story": True, "box": box})  # no gallery edit: the plain original
+        plain = Image.open(cropper.story_path(self.cfg, r["code"])).convert("RGB")
+        invert = [255 - v for v in range(256)]
+        res = cropper.save(self.cfg, {"slug": r["code"], "box": [0, 0, 1400, 1000], "lut": invert})  # re-toned later
+        self.assertEqual(res.get("story"), "re-rendered")
+        toned = Image.open(cropper.story_path(self.cfg, r["code"])).convert("RGB")
+        self.assertEqual(toned.size, plain.size)
+        self.assertLess(self._diff(toned, plain.point(invert * 3)), 3, "the story did not follow the new tone")
+        cropper.save(self.cfg, {"slug": r["code"], "reset": True})  # the gallery edit gone: back to the plain tone
+        self.assertLess(self._diff(Image.open(cropper.story_path(self.cfg, r["code"])), plain), 3)
+
+    def test_a_quarter_turn_resets_the_story_and_a_half_turn_carries_it(self):
+        r = galleries.read_manifest(self.cfg, "rings")[0]
+        cropper.save(self.cfg, {"slug": r["code"], "story": True, "box": [0, 0, 562, 1000]})
+        res = cropper.save(self.cfg, {"slug": r["code"], "box": [0, 0, 1400, 1000], "rot": 180, "lut": list(range(256))})
+        self.assertEqual(res.get("story"), "re-rendered")
+        se = cropper.story_edits(self.cfg)[r["code"]]
+        self.assertEqual((se["rot"], se["box"][2]), (180, 1398))  # the left edge (x 2, as fitted) turned to the right
+        res = cropper.save(self.cfg, {"slug": r["code"], "box": [0, 0, 1000, 1400], "rot": 90, "lut": list(range(256))})
+        self.assertTrue(res.get("story", "").startswith("reset"), res)  # a 9:16 box turned a quarter is 16:9
+        self.assertNotIn(r["code"], cropper.story_edits(self.cfg))
+        self.assertFalse(cropper.story_path(self.cfg, r["code"]).exists())
+
+    def test_story_reset_removes_only_the_story_crop(self):
+        r = galleries.read_manifest(self.cfg, "rings")[0]
+        cropper.save(self.cfg, {"slug": r["code"], "box": [100, 50, 900, 650], "lut": list(range(256))})
+        cropper.save(self.cfg, {"slug": r["code"], "story": True, "box": [400, 0, 900, 1000]})
+        gallery = self._gallery_files()
+        self.assertEqual(cropper.save(self.cfg, {"slug": r["code"], "story": True, "reset": True}), {"story_reset": r["code"]})
+        self.assertFalse(cropper.story_path(self.cfg, r["code"]).exists())
+        self.assertNotIn(r["code"], cropper.story_edits(self.cfg))
+        self.assertEqual(self._gallery_files(), gallery, "a story reset touched the gallery crop")
+        self.assertTrue(cropper.result_path(self.cfg, r["code"]).exists())
+
+    def test_story_refuses_bad_codes_and_paths(self):
+        good = galleries.read_manifest(self.cfg, "rings")[0]["code"]
+        before = sorted(p for p in self.cfg.workspace.rglob("*") if p.is_file())
+        for bad in ("../../escape", "..", "a/b", "R\\..\\x", "/etc/passwd", "", None, 7, f"{good}/..", "NOPE-1"):
+            for extra in ({"box": [0, 0, 562, 1000]}, {"reset": True}):
+                with self.assertRaises(ValueError, msg=repr(bad)):
+                    cropper.save(self.cfg, {"slug": bad, "story": True, **extra})
+            if isinstance(bad, str) and not cropper.CODE.fullmatch(bad):
+                with self.assertRaises(ValueError, msg=repr(bad)):
+                    cropper.story_path(self.cfg, bad)
+        self.assertEqual(sorted(p for p in self.cfg.workspace.rglob("*") if p.is_file()), before)
+        _, call = self._serve()
+        body = json.dumps({"slug": "../../escape", "story": True, "box": [0, 0, 562, 1000]}).encode()
+        self.assertEqual(call("POST", "/api/crop", body=body, headers={"Content-Type": "application/json"})[0], 400)
+        body = json.dumps({"slug": good, "story": True, "box": [0, 0, 562, 1000]}).encode()
+        h = {"Content-Type": "application/json", "Origin": "http://evil.example"}
+        self.assertEqual(call("POST", "/api/crop", body=body, headers=h)[0], 403)
+        self.assertFalse(cropper.story_path(self.cfg, good).exists())
+        self.assertEqual(call("POST", "/api/crop", body=body, headers={"Content-Type": "application/json"})[0], 200)
+        self.assertTrue(cropper.story_path(self.cfg, good).exists())
+
+    def test_sheet_marks_a_story_and_the_editor_has_the_switch(self):
+        r = galleries.read_manifest(self.cfg, "rings")
+        cropper.save(self.cfg, {"slug": r[0]["code"], "story": True, "box": [0, 0, 562, 1000]})
+        page = cropper.sheet(self.cfg)
+        self.assertEqual(page.count('class="badge story"'), 1)
+        self.assertIn(f'href="/crop/{r[0]["code"]}"><img', page)
+        self.assertRegex(page, r'1 with a story crop')
+        ed = cropper.editor(self.cfg, r[0]["code"])
+        self.assertIn('id=ms', ed)
+        self.assertIn('"story": [', ed)  # the saved story box reaches the page
+        self.assertIn('"story": null', cropper.editor(self.cfg, r[1]["code"]))
+
     def test_edit_is_a_command(self):
         # `edit` and `crop` both open the editor on the review server at /crop/
         import photocuration.__main__ as M
@@ -404,6 +526,428 @@ class Review(unittest.TestCase):
         finally:
             review.serve = orig
         self.assertEqual(seen, [(False, "/crop/"), (False, "/crop/")])
+
+
+class Stories(unittest.TestCase):
+    """The 9:16 story frame and the Export stories button: one renderer, the person's crops, the kept order."""
+
+    def setUp(self):
+        Workspace.setUpClass.__func__(self.__class__)
+        story.export_hook = None
+
+    def tearDown(self):
+        story.export_hook = None
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _serve(self):
+        return Review._serve(self)
+
+    def test_frame_is_exactly_1080_by_1920_resized_near_9_16_else_fitted_on_dark_bands(self):
+        im, fit, box = story.frame(Image.new("RGB", (900, 1600), (200, 40, 40)))
+        self.assertEqual((im.size, fit, box), ((1080, 1920), "resized", [0, 0, 1080, 1920]))
+        im, fit, box = story.frame(Image.new("RGB", (1200, 800), (200, 40, 40)))
+        self.assertEqual((im.size, fit), ((1080, 1920), "fitted"))
+        x, y, w, h = box
+        self.assertTrue(y >= story.SAFE_TOP and y + h <= 1920 - story.SAFE_BOTTOM and abs(w / h - 1.5) < 0.01, box)
+        self.assertTrue(x >= 0 and x + w <= 1080 and w == 1080, box)  # whole, never cropped at the sides
+        for xy in ((540, 5), (540, story.SAFE_TOP - 1), (540, 1919), (3, 960 - h // 2 - 2)):
+            self.assertEqual(im.getpixel(xy), story.BAND, xy)
+        self.assertEqual(story.frame(Image.new("RGB", (3024, 4032)))[2], [0, story.SAFE_TOP, 1080, 1440])  # 3:4, no slivers
+
+    def test_bands_are_near_black_and_white_reads_on_them(self):
+        def lum(rgb):
+            lin = [v / 255 / 12.92 if v <= 10 else ((v / 255 + 0.055) / 1.055) ** 2.4 for v in rgb]
+            return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+        self.assertGreaterEqual(1.05 / (lum(story.BAND) + 0.05), 15)
+        self.assertNotEqual(story.BAND, (0, 0, 0))
+
+    def test_sources_keep_the_order_prefer_the_story_crop_and_leave_removed_out(self):
+        rows = galleries.read_manifest(self.cfg, "rings")
+        codes = [r["code"] for r in rows]
+        cropper.save(self.cfg, {"slug": codes[0], "story": True, "box": [0, 0, 562, 1000]})
+        cropper.save(self.cfg, {"slug": codes[1], "box": [100, 50, 900, 650], "lut": list(range(256))})
+        review.remove(self.cfg, "rings", [rows[2]["sha"]])
+        log = self.cfg.gallery_dir("rings") / "process" / "removed.tsv"  # listed as removed, still in the manifest
+        log.write_text(log.read_text() + f"{rows[3]['sha']}\tphotos/x.jpg\t\t2026-01-01T00:00:00\n")
+        got = story.sources(self.cfg, "rings")
+        self.assertEqual([s["code"] for s in got], [codes[0], codes[1], codes[4]])
+        self.assertEqual([s["from"] for s in got], ["story crop", "crop", "original"])
+        self.assertEqual(got[0]["path"], cropper.story_path(self.cfg, codes[0]))
+        self.assertEqual(got[1]["path"], cropper.result_path(self.cfg, codes[1]))
+        with self.assertRaises(KeyError):
+            story.sources(self.cfg, "nowhere")
+
+    def test_default_export_writes_the_count_and_the_folder(self):
+        n = len(galleries.read_manifest(self.cfg, "rings"))
+        res = story.export(self.cfg, "rings")
+        folder = Path(res["folder"])
+        self.assertEqual(res["count"], n)
+        self.assertTrue(folder.is_relative_to(self.cfg.workspace.resolve()))
+        files = sorted(folder.glob("*.jpg"))
+        self.assertEqual([f.name for f in files], [f"{i:02d}.jpg" for i in range(1, n + 1)])
+        self.assertTrue(all(Image.open(f).size == (1080, 1920) for f in files))
+        self.assertEqual(len(json.loads((folder / "stories.json").read_text())["stories"]), n)
+        review.remove(self.cfg, "rings", [galleries.read_manifest(self.cfg, "rings")[0]["sha"]])
+        self.assertEqual(story.export(self.cfg, "rings")["count"], n - 1)
+        self.assertEqual(len(list(folder.glob("*.jpg"))), n - 1, "a stale story from the last run was left behind")
+
+    def test_the_button_posts_to_the_hook_and_says_why_on_failure(self):
+        seen = []
+        story.export_hook = lambda cfg, g: seen.append(g) or {"count": 7, "folder": "/somewhere/stories"}
+        _, call = self._serve()
+        j = {"Content-Type": "application/json"}
+        st, data = call("POST", "/api/stories", body=json.dumps({"gallery": "rings"}).encode(), headers=j)
+        self.assertEqual((st, json.loads(data)), (200, {"count": 7, "folder": "/somewhere/stories"}))
+        self.assertEqual(seen, ["rings"])
+        st, data = call("POST", "/api/stories", body=json.dumps({"gallery": "../x"}).encode(), headers=j)
+        self.assertEqual(st, 400)
+        st, _ = call("POST", "/api/stories", body=json.dumps({"gallery": "rings"}).encode(),
+                     headers={**j, "Origin": "http://evil.example"})
+        self.assertEqual(st, 403)
+        self.assertEqual(seen, ["rings"], "a refused request reached the hook")
+
+        def broken(cfg, g):
+            raise RuntimeError("exiftool is missing")
+        story.export_hook = broken
+        st, data = call("POST", "/api/stories", body=json.dumps({"gallery": "rings"}).encode(), headers=j)
+        self.assertEqual(st, 400)
+        self.assertIn(b"exiftool is missing", data)
+
+        def exits(cfg, g):  # a host tool that stops with SystemExit must still get the page a reason, not a dead request
+            raise SystemExit("nothing to make stories from")
+        story.export_hook = exits
+        st, data = call("POST", "/api/stories", body=json.dumps({"gallery": "rings"}).encode(), headers=j)
+        self.assertEqual(st, 400)
+        self.assertIn(b"nothing to make stories from", data)
+
+    def test_the_sheet_has_an_export_button_per_gallery(self):
+        page = cropper.sheet(self.cfg)
+        for g in ("rings", "brooches"):
+            self.assertIn(f'class=export data-g="{g}"', page)
+        self.assertIn('id=exported role=status aria-live=polite', page)
+        self.assertIn("aria-busy", page)
+
+
+class ReviewFixes(unittest.TestCase):
+    """The review of the story work: each finding, red first."""
+
+    def setUp(self):
+        Workspace.setUpClass.__func__(self.__class__)
+        story.export_hook = None
+
+    def tearDown(self):
+        story.export_hook = None
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def _serve(self):
+        return Review._serve(self)
+
+    def _post(self, call, path, body, **h):
+        st, data = call("POST", path, body=json.dumps(body).encode(), headers={"Content-Type": "application/json", **h})
+        return st, data
+
+    # H2: the gallery save tells the page where the story box went
+    def test_h2_a_gallery_save_returns_the_story_box_mirrored_or_gone(self):
+        r = galleries.read_manifest(self.cfg, "rings")
+        code = r[0]["code"]
+        self.assertIsNone(cropper.save(self.cfg, {"slug": r[1]["code"], "box": [0, 0, 400, 400]})["story_box"])
+        before = cropper.save(self.cfg, {"slug": code, "story": True, "box": [0, 0, 562, 1000]})["box"]
+        self.assertEqual(before, [2, 4, 560, 996])
+        res = cropper.save(self.cfg, {"slug": code, "box": [0, 0, 1400, 1000], "rot": 180, "lut": list(range(256))})
+        self.assertEqual(res["story_box"], [840, 4, 1398, 996])  # mirrored: the page must show this, not the old box
+        self.assertEqual(cropper.story_edits(self.cfg)[code]["box"], res["story_box"])
+        res = cropper.save(self.cfg, {"slug": code, "box": [0, 0, 1000, 1400], "rot": 90, "lut": list(range(256))})
+        self.assertIsNone(res["story_box"])  # a quarter turn drops it: the page must drop it too
+        self.assertIsNone(cropper.save(self.cfg, {"slug": code, "reset": True})["story_box"])
+
+    # M1: one lock around every write; atomic files
+    def test_m1_a_removal_and_a_restore_at_once_both_land(self):
+        rows = galleries.read_manifest(self.cfg, "rings")
+        back, gone = rows[0]["sha"], rows[1]["sha"]
+        self.assertEqual(review.remove(self.cfg, "rings", [back]), 1)
+        slow, real = [], review._first_source
+
+        def lagging(cfg, sha):  # a removal that takes its time between reading the manifest and writing it
+            slow.append(sha)
+            time.sleep(0.4)
+            return real(cfg, sha)
+        review._first_source = lagging
+        try:
+            _, call = self._serve()
+            results = {}
+            t = threading.Thread(target=lambda: results.update(rm=self._post(call, "/api/remove", {"gallery": "rings", "shas": [gone]})))
+            t.start()
+            time.sleep(0.1)
+            results["back"] = self._post(call, "/api/restore", {"gallery": "rings", "shas": [back]})
+            t.join()
+        finally:
+            review._first_source = real
+        self.assertEqual((results["rm"][0], results["back"][0]), (200, 200), results)
+        shas = {r["sha"] for r in galleries.read_manifest(self.cfg, "rings")}
+        self.assertIn(back, shas, "the restore was lost to a removal running at the same time")
+        self.assertNotIn(gone, shas)
+
+    def test_m1_manifest_edits_and_jpegs_are_written_whole(self):
+        import os as _os
+        replaced, real = [], _os.replace
+
+        def spy(a, b):
+            replaced.append(Path(b).name)
+            return real(a, b)
+        _os.replace = spy
+        try:
+            code = galleries.read_manifest(self.cfg, "rings")[0]["code"]
+            cropper.save(self.cfg, {"slug": code, "box": [0, 0, 400, 400]})
+            cropper.save(self.cfg, {"slug": code, "story": True, "box": [0, 0, 562, 1000]})
+            galleries.write_manifest(self.cfg, "rings", galleries.read_manifest(self.cfg, "rings"))
+        finally:
+            _os.replace = real
+        for name in ("manifest.tsv", "edits.json", f"{code}.jpg"):
+            self.assertIn(name, replaced, f"{name} was written in place, not swapped in whole")
+        self.assertEqual(replaced.count(f"{code}.jpg"), 2)  # the gallery result and the story result
+        leftovers = [p for p in self.cfg.workspace.rglob("*") if p.name.startswith(".") and p.name.endswith(".tmp")]
+        self.assertEqual(leftovers, [])
+
+    # M2: the export holds the lock only for its snapshot of the sources
+    def test_m2_an_export_never_blocks_a_save_or_a_page(self):
+        started = threading.Event()
+
+        def slow_export(cfg, g):
+            story.sources(cfg, g)
+            started.set()
+            time.sleep(1.2)
+            return {"count": 1, "folder": "/x"}
+        story.export_hook = slow_export
+        _, call = self._serve()
+        out = {}
+        t = threading.Thread(target=lambda: out.update(r=self._post(call, "/api/stories", {"gallery": "rings"})))
+        t.start()
+        self.assertTrue(started.wait(5))
+        code = galleries.read_manifest(self.cfg, "rings")[0]["code"]
+        t0 = time.time()
+        st, _ = self._post(call, "/api/crop", {"slug": code, "box": [0, 0, 400, 400]})
+        self.assertEqual(st, 200)
+        self.assertEqual(call("GET", "/crop/")[0], 200)
+        self.assertLess(time.time() - t0, 0.6, "a save waited for the export")
+        t.join()
+        self.assertEqual(out["r"][0], 200)
+
+    def test_m2_sources_take_their_snapshot_under_the_lock(self):
+        held = threading.Event()
+        release = threading.Event()
+
+        def holder():
+            with galleries.LOCK:
+                held.set()
+                release.wait(5)
+        t = threading.Thread(target=holder)
+        t.start()
+        held.wait(5)
+        got = []
+        s = threading.Thread(target=lambda: got.append(story.sources(self.cfg, "rings")))
+        s.start()
+        s.join(0.3)
+        self.assertTrue(s.is_alive(), "sources() read the manifest while a write held the lock")
+        release.set()
+        s.join(5)
+        t.join(5)
+        self.assertTrue(got and got[0])
+        self.assertIs(review.LOCK, galleries.LOCK)
+
+    def test_m2_export_records_n_and_uses_its_own_temp_folder(self):
+        root = self.cfg.workspace / "stories"
+        other = root / ".rings.building"  # a folder some other run owns: never deleted by this one
+        other.mkdir(parents=True)
+        (other / "keep.txt").write_text("x")
+        res = story.export(self.cfg, "rings")
+        self.assertTrue((other / "keep.txt").exists())
+        recs = json.loads((Path(res["folder"]) / "stories.json").read_text())["stories"]
+        self.assertEqual([r["n"] for r in recs], list(range(1, len(recs) + 1)))
+        self.assertEqual([p.name for p in root.iterdir() if p.name.startswith(".") and p != other], [])
+
+    def test_m1_a_second_export_while_one_runs_is_refused_and_saves_still_land(self):
+        started, release = threading.Event(), threading.Event()
+
+        def slow_export(cfg, g):
+            started.set()
+            release.wait(5)
+            return {"count": 1, "folder": "/x"}
+        story.export_hook = slow_export
+        _, call = self._serve()
+        out = {}
+        t = threading.Thread(target=lambda: out.update(r=self._post(call, "/api/stories", {"gallery": "rings"})))
+        t.start()
+        self.assertTrue(started.wait(5))
+        st, msg = self._post(call, "/api/stories", {"gallery": "brooches"})
+        self.assertEqual(st, 409, "two exports ran at once: both write the same stories folder")
+        self.assertIn(b"already running", msg)
+        code = galleries.read_manifest(self.cfg, "rings")[0]["code"]
+        self.assertEqual(self._post(call, "/api/crop", {"slug": code, "box": [0, 0, 400, 400]})[0], 200)
+        release.set()
+        t.join(5)
+        self.assertEqual(out["r"][0], 200)
+        self.assertEqual(self._post(call, "/api/stories", {"gallery": "rings"})[0], 200)  # free again once it ends
+
+    def test_m1_the_removal_log_is_rewritten_whole_on_restore(self):
+        sha = galleries.read_manifest(self.cfg, "rings")[0]["sha"]
+        review.remove(self.cfg, "rings", [sha])
+        import os as _os
+        replaced, real = [], _os.replace
+
+        def spy(a, b):
+            replaced.append(Path(b).name)
+            return real(a, b)
+        _os.replace = spy
+        try:
+            review.restore(self.cfg, "rings", [sha])
+        finally:
+            _os.replace = real
+        self.assertIn("removed.tsv", replaced, "restore rewrote removed.tsv in place: a crash there loses the log")
+        self.assertIn("index.html", replaced, "the gallery page was written in place: a browser can read half of it")
+
+    # lows
+    def test_restore_puts_the_log_back_when_the_rebuild_fails_and_renders_the_page(self):
+        sha = galleries.read_manifest(self.cfg, "rings")[0]["sha"]
+        review.remove(self.cfg, "rings", [sha])
+        log = self.cfg.gallery_dir("rings") / "process" / "removed.tsv"
+        before = log.read_text()
+        real_build, real_render = review.build, review.render_index
+        review.build = lambda cfg: (_ for _ in ()).throw(RuntimeError("disk full"))
+        try:
+            with self.assertRaises(RuntimeError):
+                review.restore(self.cfg, "rings", [sha])
+        finally:
+            review.build = real_build
+        self.assertEqual(log.read_text(), before, "a failed rebuild left the removal log changed")
+        rendered = []
+        review.render_index = lambda cfg, g: rendered.append(g)
+        try:
+            self.assertEqual(review.restore(self.cfg, "rings", [sha]), 1)
+        finally:
+            review.render_index = real_render
+        self.assertEqual(rendered, ["rings"])
+
+    def test_an_empty_removed_log_says_so(self):
+        log = self.cfg.gallery_dir("rings") / "process" / "removed.tsv"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text("")
+        sha = galleries.read_manifest(self.cfg, "rings")[0]["sha"]
+        with self.assertRaisesRegex(ValueError, "removed.tsv is empty"):
+            review.restore(self.cfg, "rings", [sha])
+
+    def test_restore_over_http(self):
+        sha = galleries.read_manifest(self.cfg, "rings")[0]["sha"]
+        review.remove(self.cfg, "rings", [sha])
+        _, call = self._serve()
+        st, data = self._post(call, "/api/restore", {"gallery": "rings", "shas": [sha]})
+        self.assertEqual((st, json.loads(data)), (200, {"restored": 1}))
+        self.assertIn(sha, {r["sha"] for r in galleries.read_manifest(self.cfg, "rings")})
+        st, _ = self._post(call, "/api/restore", {"gallery": "rings", "shas": [sha]}, Origin="http://evil.example")
+        self.assertEqual(st, 403)
+
+    def test_b1_a_post_needs_a_same_origin_signal_and_a_sane_length(self):
+        _, call = self._serve()
+        code = galleries.read_manifest(self.cfg, "rings")[0]["code"]
+        body = json.dumps({"slug": code, "box": [0, 0, 400, 400]}).encode()
+        j = {"Content-Type": "application/json"}
+        self.assertEqual(call("POST", "/api/crop", body=body, headers={**j, "_no_origin": 1})[0], 403)
+        self.assertEqual(call("POST", "/api/crop", body=body, headers={**j, "_no_origin": 1, "Sec-Fetch-Site": "cross-site"})[0], 403)
+        self.assertEqual(call("POST", "/api/crop", body=body, headers={**j, "_no_origin": 1, "Sec-Fetch-Site": "same-origin"})[0], 200)
+        st, _ = call("POST", "/api/crop", body=body, headers={**j, "Content-Length": "abc"})
+        self.assertEqual(st, 400)
+
+    def test_nine_sixteen_refuses_bool_nan_and_infinity(self):
+        code = galleries.read_manifest(self.cfg, "rings")[0]["code"]
+        for box in ([True, 0, 562, 1000], [0, 0, float("nan"), 1000], [0, 0, 562, float("inf")]):
+            with self.assertRaises(ValueError, msg=repr(box)):
+                cropper.save(self.cfg, {"slug": code, "story": True, "box": box})
+        self.assertFalse(cropper.story_path(self.cfg, code).exists())
+
+    def test_the_sheet_escapes_data_sha_and_never_dims_its_buttons(self):
+        rows = galleries.read_manifest(self.cfg, "rings")
+        rows[0]["sha"] = 'x"><img src=y onerror=alert(1)>'
+        galleries.write_manifest(self.cfg, "rings", rows)
+        page = cropper.sheet(self.cfg)
+        self.assertNotIn('"><img src=y', page)
+        self.assertIn("&quot;&gt;&lt;img src=y", page)
+        self.assertNotIn("disabled=true", page)  # DOD-5: in flight is aria-busy and a spinner, not a dimmed button
+        self.assertIn(".rm[aria-busy=true]", page)
+        self.assertRegex(page, r"\.back\[aria-busy=true\]|\.rm\[aria-busy=true\],\s*\.back\[aria-busy=true\]")
+
+    # round 2
+    def _modes(self, umask):
+        """what a plain new file and folder get under this umask"""
+        self.addCleanup(os.umask, os.umask(umask))
+        return 0o666 & ~umask, 0o777 & ~umask
+
+    def test_n4_results_and_exports_get_the_normal_mode(self):
+        code = galleries.read_manifest(self.cfg, "rings")[0]["code"]
+        for umask in (0o022, 0o027):
+            fmode, dmode = self._modes(umask)
+            cropper.save(self.cfg, {"slug": code, "box": [0, 0, 400, 400]})
+            cropper.save(self.cfg, {"slug": code, "story": True, "box": [0, 0, 562, 1000]})
+            galleries.write_manifest(self.cfg, "rings", galleries.read_manifest(self.cfg, "rings"))
+            d = Path(story.export(self.cfg, "rings")["folder"])
+            self.assertEqual(oct(d.stat().st_mode & 0o777), oct(dmode))
+            for f in (cropper.result_path(self.cfg, code), cropper.story_path(self.cfg, code), cropper.edits_path(self.cfg),
+                      self.cfg.gallery_dir("rings") / "manifest.tsv", d / "01.jpg", d / "stories.json"):
+                self.assertEqual(oct(f.stat().st_mode & 0o777), oct(fmode), f"{f.name} under umask {oct(umask)}")
+
+    def _export_state(self):
+        root = self.cfg.workspace / "stories"
+        return {str(p.relative_to(root)): zlib.crc32(p.read_bytes()) for p in root.rglob("*") if p.is_file()}, sorted(p.name for p in root.iterdir())
+
+    def test_n5_an_export_that_fails_on_a_frame_leaves_nothing_behind(self):
+        story.export(self.cfg, "rings")
+        before, real, n = self._export_state(), story.frame, []
+
+        def failing(im):
+            n.append(1)
+            if len(n) == 2:
+                raise OSError("disk full")
+            return real(im)
+        story.frame = failing
+        try:
+            with self.assertRaisesRegex(OSError, "disk full"):
+                story.export(self.cfg, "rings")
+        finally:
+            story.frame = real
+        self.assertEqual(self._export_state(), before)
+
+    def test_a_failed_swap_puts_the_last_export_back(self):
+        story.export(self.cfg, "rings")
+        before, real = self._export_state(), Path.rename
+
+        def failing(p, to):
+            if p.name.endswith(".tmp"):
+                raise OSError("the swap failed")
+            return real(p, to)
+        Path.rename = failing
+        try:
+            with self.assertRaisesRegex(OSError, "the swap failed"):
+                story.export(self.cfg, "rings")
+        finally:
+            Path.rename = real
+        self.assertEqual(self._export_state(), before, "a failed swap lost the last good export")
+        story.export(self.cfg, "rings")
+        self.assertEqual(self._export_state()[1], ["rings"])
+
+
+@unittest.skipUnless(shutil.which("node"), "node runs the page script; it isn't installed")
+class PageScript(unittest.TestCase):
+    """static/crop.js itself, run in node on a stub page (tests/crop_page.js): what a person does while a save is in
+    flight (review N1), and the page's half of H2 and of the Delete rule."""
+
+    def _run(self, name):
+        r = subprocess.run(["node", str(Path(__file__).with_name("crop_page.js")), str(cropper.STATIC / "crop.js"), name],
+                           capture_output=True, text=True, timeout=60)
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, f"ok {name}"), r.stderr)
+
+
+for _name in ("story_save_then_switch", "story_save_and_stay", "story_edit_during_save", "gallery_edit_during_save",
+              "no_story_mode_while_a_gallery_save_runs", "saves_reach_the_server_in_order", "half_turn", "quarter_turn",
+              "story_reset_then_switch", "story_edit_during_reset", "gallery_reset", "save_and_next", "delete_key"):
+    setattr(PageScript, f"test_{_name}", lambda self, name=_name: self._run(name))
 
 
 class Config(unittest.TestCase):

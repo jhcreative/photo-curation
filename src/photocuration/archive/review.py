@@ -16,7 +16,8 @@ its new gallery; moves the manifest row; re-renders both pages.
 
 The server binds to 127.0.0.1, answers only a loopback Host for its own port (DNS rebinding), never lists a folder,
 writes only inside the workspace, serves only the files the pages show, and accepts a write only as a same-origin JSON
-request (see Handler.do_POST).
+request (see Handler.do_POST). Every write (remove, restore, move, a crop save) holds LOCK (galleries.LOCK, one per
+process) for its whole read-modify-write; an Export stories run holds it only while it snapshots its sources.
 
 Provenance: heather-reilly/galleries/tools/review.py, generalized: galleries, labels and moves are config; the
 "suggested gallery" import flow and the per-gallery file copies are gone; a removal no longer deletes files.
@@ -35,8 +36,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from ..config import Config
-from . import cropper
-from .galleries import read_manifest, write_manifest
+from . import cropper, story
+from .galleries import LOCK, atomic_write, build, read_manifest, write_manifest
 
 SHA = re.compile(r"[0-9a-f]{64}")
 MAX_BODY = 1 << 20
@@ -141,7 +142,7 @@ def render_index(cfg: Config, g: str) -> str:
     note = (f"Click photos to select the ones to remove, then Save. {removed_count(cfg, g)} removed so far "
             f"(process/removed.tsv).")
     out = page(cfg, g, "all", len(rows), parts, note)
-    (cfg.gallery_dir(g) / "index.html").write_text(out)
+    atomic_write(cfg.gallery_dir(g) / "index.html", lambda t: t.write_text(out))
     return out
 
 
@@ -241,6 +242,30 @@ def remove(cfg: Config, g: str, shas: list[str]) -> int:
     write_manifest(cfg, g, [r for r in rows if r["sha"] not in shas])
     render_index(cfg, g)
     return len(gone)
+
+
+def restore(cfg: Config, g: str, shas: list[str]) -> int:
+    """Undo a removal: drop the photos' rows from removed.tsv and rebuild, so each comes back under its own code."""
+    cfg.gallery(g)  # raises on an unknown gallery
+    shas = {s for s in shas if isinstance(s, str) and SHA.fullmatch(s)}
+    log = cfg.gallery_dir(g) / "process" / "removed.tsv"
+    if not shas or not log.exists():
+        return 0
+    text = log.read_text()
+    if not text.strip():
+        raise ValueError(f"{g}/process/removed.tsv is empty (not even its header): nothing to restore")
+    head, *rows = text.splitlines()
+    keep = [r for r in rows if r.split("\t")[0] not in shas]
+    if len(keep) == len(rows):
+        return 0
+    atomic_write(log, lambda t: t.write_text("\n".join([head, *keep]) + "\n"))
+    try:
+        build(cfg)
+    except BaseException:
+        atomic_write(log, lambda t: t.write_text(text))  # the rebuild failed: the photos stay removed, as the log said before
+        raise
+    render_index(cfg, g)
+    return len(rows) - len(keep)
 
 
 def move(cfg: Config, g: str, to: str, shas: list[str]) -> int:
@@ -351,21 +376,35 @@ def make_handler(cfg: Config):
                 return self._send(403, "this server answers to 127.0.0.1, localhost or [::1] only", "text/plain")
             if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
                 return self._send(415, "JSON only", "text/plain")
-            if self.headers.get("Origin") and self.headers["Origin"] not in self._origins():
+            # A write must say it comes from this server's own page: an Origin of ours, or (from a browser that sends
+            # no Origin) Sec-Fetch-Site: same-origin. A request with neither is refused rather than trusted.
+            origin = self.headers.get("Origin")
+            if origin is not None and origin not in self._origins():
                 return self._send(403, "cross-origin write refused", "text/plain")
-            n = int(self.headers.get("Content-Length") or 0)
-            if n <= 0 or n > MAX_BODY:
-                return self._send(413, "body missing or too large", "text/plain")
+            if origin is None and self.headers.get("Sec-Fetch-Site") != "same-origin":
+                return self._send(403, "a write must come from this server's own page (Origin or Sec-Fetch-Site)", "text/plain")
             try:
+                n = int(self.headers.get("Content-Length") or 0)
+                if n <= 0 or n > MAX_BODY:
+                    return self._send(413, "body missing or too large", "text/plain")
                 body = json.loads(self.rfile.read(n))
-                if self.path == "/api/crop":
-                    return self._send(200, json.dumps(cropper.save(cfg, body)), "application/json")
-                if self.path == "/api/move":
-                    k = move(cfg, body["gallery"], body.get("to", ""), body.get("shas", []))
-                    return self._send(200, json.dumps({"moved": k}), "application/json")
-                if self.path == "/api/remove":
-                    k = remove(cfg, body["gallery"], body.get("shas", []))
-                    return self._send(200, json.dumps({"removed": k}), "application/json")
+                if self.path == "/api/stories":  # not under LOCK: story.sources() takes it for its snapshot only
+                    try:
+                        return self._send(200, json.dumps(story.run(cfg, body.get("gallery"))), "application/json")
+                    except story.Busy as e:
+                        return self._send(409, str(e), "text/plain")
+                with LOCK:
+                    if self.path == "/api/crop":
+                        return self._send(200, json.dumps(cropper.save(cfg, body)), "application/json")
+                    if self.path == "/api/move":
+                        k = move(cfg, body["gallery"], body.get("to", ""), body.get("shas", []))
+                        return self._send(200, json.dumps({"moved": k}), "application/json")
+                    if self.path == "/api/remove":
+                        k = remove(cfg, body["gallery"], body.get("shas", []))
+                        return self._send(200, json.dumps({"removed": k}), "application/json")
+                    if self.path == "/api/restore":
+                        k = restore(cfg, body["gallery"], body.get("shas", []))
+                        return self._send(200, json.dumps({"restored": k}), "application/json")
                 return self._send(404, "not found", "text/plain")
             except Exception as e:  # the page shows the reason; nothing half-applied is reported as success
                 return self._send(400, f"{type(e).__name__}: {e}", "text/plain")
